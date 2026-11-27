@@ -1,0 +1,26 @@
+class ApiConstants {
+  static const baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://192.168.1.11:8000',
+  );
+
+  // API PREFIX
+  static const apiPrefix = '/api/v1';
+
+  // AUTH
+  static const me = '$apiPrefix/auth/me';
+
+  // ANALYSIS
+  static const analyses = '$apiPrefix/analyses';
+  static String analysisById(String id) => '$apiPrefix/analyses/$id';
+
+  static String analysisReport(String id) => '$apiPrefix/analyses/$id/report';
+
+  static const exportAnalyses = '$apiPrefix/analyses/export';
+
+  // BATCH
+  static const batches = '$apiPrefix/batches';
+
+  // POLLING
+  static const pollInterval = Duration(seconds: 1);
+}

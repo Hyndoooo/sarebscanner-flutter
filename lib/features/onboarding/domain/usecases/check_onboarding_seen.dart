@@ -1,0 +1,1 @@
+// TODO: UseCase<bool, NoParams>

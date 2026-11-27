@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "1074244641034",
+    "project_id": "sarebscanner",
+    "storage_bucket": "sarebscanner.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1074244641034:android:2a89fd97c37184113b1af3",
+        "android_client_info": {
+          "package_name": "com.example.sarebscanner"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1074244641034-drqq0bsuqhh0ecehl1a8ri99276kv431.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCYgkVkrWwTp2enZfISM-mro6LkBe8RRJ0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1074244641034-drqq0bsuqhh0ecehl1a8ri99276kv431.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

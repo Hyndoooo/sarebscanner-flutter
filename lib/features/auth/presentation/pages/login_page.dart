@@ -58,7 +58,7 @@ class LoginPage extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'SERAB SCAN',
+                          'Sareb Scanner',
                           style: TextStyle(
                             color: AppTheme.blue,
                             fontSize: 10,

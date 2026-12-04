@@ -1,201 +1,564 @@
+import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/grade_colors.dart';
+import '../../../analysis/domain/entities/analysis.dart';
+import '../../../analysis/domain/entities/grade_label.dart';
+import '../../../analysis/presentation/widgets/auth_network_image.dart';
+import '../../domain/entities/history_summary.dart';
+import '../bloc/history_bloc.dart';
 
-class HistoryPage extends StatefulWidget {
+class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
 
   @override
-  State<HistoryPage> createState() => _HistoryPageState();
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => sl<HistoryBloc>()..add(const HistoryStarted()),
+      child: const _HistoryView(),
+    );
+  }
 }
 
-class _HistoryPageState extends State<HistoryPage> {
-  String filter = 'Semua';
+class _HistoryView extends StatefulWidget {
+  const _HistoryView();
 
-  final search = TextEditingController();
+  @override
+  State<_HistoryView> createState() => _HistoryViewState();
+}
 
-  final records = const [
-    ('Pandan Wangi Cianjur', 'Bagus', '88.4%', '20 Mei 2026'),
-    ('Beras Ramos Bandung', 'Sedang', '74.3%', '18 Mei 2026'),
-    ('Beras Ketan Putih', 'Bagus', '90.0%', '16 Mei 2026'),
-    ('Penggilingan Padi Jaya', 'Kurang Baik', '21.5%', '14 Mei 2026'),
-  ];
+class _HistoryViewState extends State<_HistoryView> {
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+  }
 
   @override
   void dispose() {
-    search.dispose();
+    _scroll.dispose();
+    _search.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+
+    final position = _scroll.position;
+
+    if (position.pixels >= position.maxScrollExtent - 240) {
+      context.read<HistoryBloc>().add(const HistoryLoadMore());
+    }
+  }
+
+  Future<void> _refresh() async {
+    final bloc = context.read<HistoryBloc>();
+
+    bloc.add(const HistoryRefreshed());
+
+    await bloc.stream
+        .firstWhere((s) => s.status != HistoryStatus.loading)
+        .timeout(const Duration(seconds: 30), onTimeout: () => bloc.state);
   }
 
   @override
   Widget build(BuildContext context) {
-    final shown = records.where((r) {
-      final matchesFilter = filter == 'Semua' || r.$2 == filter;
-      final matchesSearch =
-          r.$1.toLowerCase().contains(search.text.toLowerCase());
-
-      return matchesFilter && matchesSearch;
-    }).toList();
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Riwayat Analisis'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          const Text(
-            'Total 128 catatan pengujian mutu beras',
-            style: TextStyle(color: Colors.black54),
-          ),
-          const SizedBox(height: 15),
-          TextField(
-            controller: search,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Cari sampel atau tanggal...',
-            ),
-          ),
-          const SizedBox(height: 13),
-          Wrap(
-            spacing: 8,
-            children: ['Semua', 'Bagus', 'Sedang', 'Kurang Baik']
-                .map(
-                  (f) => ChoiceChip(
-                    label: Text(f),
-                    selected: filter == f,
-                    onSelected: (_) {
-                      setState(() {
-                        filter = f;
-                      });
-                    },
-                  ),
-                )
-                .toList(),
-          ),
-          const SizedBox(height: 15),
-          Text(
-            '${shown.length} PENGUJIAN TERBARU',
-            style: const TextStyle(
-              fontSize: 10,
-              color: Colors.black54,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          ...shown.map(
-            (r) => Card(
-              color: Colors.white,
-              elevation: 0,
-              child: ListTile(
-                leading: Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFECE7D9),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(
-                    Icons.grain,
-                    color: Colors.brown,
-                  ),
-                ),
-                title: Text(
-                  r.$1,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-                subtitle: Text(
-                  '${r.$4} • ${r.$3} bulir utuh',
-                  style: const TextStyle(fontSize: 11),
-                ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      r.$2,
-                      style: TextStyle(
-                        color: r.$2 == 'Bagus' ? AppTheme.green : Colors.orange,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 11,
-                      ),
-                    ),
-                    const Icon(
-                      Icons.chevron_right,
-                      size: 18,
-                    ),
-                  ],
-                ),
-                onTap: () => context.push('/result'),
+      appBar: AppBar(title: const Text('Riwayat Analisis')),
+      body: BlocConsumer<HistoryBloc, HistoryState>(
+        // Galat saat daftar sudah terisi (refresh / muat halaman berikutnya)
+        // ditampilkan sebagai snackbar; daftar kosong punya tampilan sendiri.
+        listenWhen: (prev, curr) =>
+            (curr.message != null && curr.message != prev.message) ||
+            (curr.exportedFile != null &&
+                curr.exportedFile != prev.exportedFile),
+        listener: (context, state) {
+          if (state.message != null && state.message != '') {
+            ScaffoldMessenger.of(context)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(state.message!)));
+          }
+
+          final file = state.exportedFile;
+          if (file != null) {
+            SharePlus.instance.share(
+              ShareParams(
+                files: [XFile(file.path)],
+                subject: 'Rekap Riwayat SarebScanner',
+                text: 'Rekap riwayat analisis SarebScanner',
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEEF3FF),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Rata-rata Kualitas Bulan Ini',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+            );
+          }
+        },
+        builder: (context, state) {
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: CustomScrollView(
+              controller: _scroll,
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+                  sliver: SliverToBoxAdapter(
+                      child: _Header(state: state, search: _search)),
                 ),
-                SizedBox(height: 5),
-                Text(
-                  '83.1% Bulir Padi Utuh',
-                  style: TextStyle(
-                    color: AppTheme.blue,
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
+                ..._content(context, state),
+                SliverPadding(
+                  padding: const EdgeInsets.all(18),
+                  sliver: SliverToBoxAdapter(child: _Footer(state: state)),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 15),
-          OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Ekspor CSV/PDF perlu dihubungkan ke service ekspor.',
+          );
+        },
+      ),
+      bottomNavigationBar: BlocBuilder<HistoryBloc, HistoryState>(
+        builder: (context, state) {
+          return SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Tombol ekspor selalu terlihat, tidak ikut scroll daftar.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: state.exporting
+                              ? null
+                              : () => context.read<HistoryBloc>().add(
+                                    HistoryExportRequested(
+                                      month: DateTime.now(),
+                                      asPdf: false,
+                                    ),
+                                  ),
+                          icon: const Icon(Icons.table_chart_outlined),
+                          label: const Text('Ekspor CSV'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: state.exporting
+                              ? null
+                              : () => context.read<HistoryBloc>().add(
+                                    HistoryExportRequested(
+                                      month: DateTime.now(),
+                                      asPdf: true,
+                                    ),
+                                  ),
+                          icon: const Icon(Icons.picture_as_pdf_outlined),
+                          label: const Text('Ekspor PDF'),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            },
-            icon: const Icon(Icons.download_outlined),
-            label: const Text('Unduh Rekap Bulanan (CSV/PDF)'),
-          ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 1,
-        onDestinationSelected: (i) {
-          if (i == 0) context.go('/home');
-          if (i == 2) context.go('/profile');
+                if (state.exporting)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
+                NavigationBar(
+                  selectedIndex: 1,
+                  onDestinationSelected: (i) {
+                    if (i == 0) context.go('/home');
+                    if (i == 2) context.go('/profile');
+                  },
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      label: 'Beranda',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.history),
+                      label: 'Riwayat',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.person_outline),
+                      label: 'Profil',
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
         },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            label: 'Beranda',
+      ),
+    );
+  }
+
+  List<Widget> _content(BuildContext context, HistoryState state) {
+    final empty = state.items.isEmpty;
+
+    if (empty &&
+        (state.status == HistoryStatus.loading ||
+            state.status == HistoryStatus.initial)) {
+      return const [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator()),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.history),
-            label: 'Riwayat',
+        ),
+      ];
+    }
+
+    if (empty && state.status == HistoryStatus.failure) {
+      return [
+        SliverToBoxAdapter(
+          child: _Message(
+            icon: Icons.cloud_off_outlined,
+            text: state.message ?? 'Riwayat gagal dimuat.',
+            actionLabel: 'Coba Lagi',
+            onAction: () =>
+                context.read<HistoryBloc>().add(const HistoryRefreshed()),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Profil',
+        ),
+      ];
+    }
+
+    if (empty) {
+      return [
+        SliverToBoxAdapter(
+          child: state.filter.isFiltering
+              ? const _Message(
+                  icon: Icons.search_off,
+                  text: 'Tidak ada pengujian yang cocok dengan pencarian ini.',
+                )
+              : _Message(
+                  icon: Icons.history,
+                  text: 'Belum ada riwayat analisis. '
+                      'Mulai pemindaian pertama Anda.',
+                  actionLabel: 'Mulai Pemindaian',
+                  onAction: () => context.push('/scan'),
+                ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        sliver: SliverList.builder(
+          itemCount: state.items.length,
+          itemBuilder: (context, index) =>
+              _HistoryTile(analysis: state.items[index]),
+        ),
+      ),
+    ];
+  }
+}
+
+class _Header extends StatelessWidget {
+  final HistoryState state;
+  final TextEditingController search;
+
+  const _Header({required this.state, required this.search});
+
+  @override
+  Widget build(BuildContext context) {
+    final bloc = context.read<HistoryBloc>();
+    final total = state.summary?.total;
+
+    final count = '${state.items.length}${state.hasMore ? '+' : ''}';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          total == null
+              ? 'Catatan pengujian mutu beras'
+              : 'Total $total catatan pengujian mutu beras',
+          style: const TextStyle(color: Colors.black54),
+        ),
+        const SizedBox(height: 15),
+        TextField(
+          controller: search,
+          onChanged: (value) => bloc.add(HistoryQueryChanged(value)),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search),
+            hintText: 'Cari kode sampel...',
+          ),
+        ),
+        const SizedBox(height: 13),
+        Wrap(
+          spacing: 8,
+          children: [
+            ChoiceChip(
+              label: const Text('Semua'),
+              selected: state.filter.grade == null,
+              onSelected: (_) => bloc.add(const HistoryGradeChanged(null)),
+            ),
+            for (final grade in Grade.values)
+              ChoiceChip(
+                label: Text(grade.label),
+                selected: state.filter.grade == grade,
+                onSelected: (_) => bloc.add(HistoryGradeChanged(grade)),
+              ),
+          ],
+        ),
+        const SizedBox(height: 15),
+        Text(
+          state.filter.isFiltering
+              ? '$count HASIL'
+              : '$count PENGUJIAN TERBARU',
+          style: const TextStyle(
+            fontSize: 10,
+            color: Colors.black54,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 4),
+      ],
+    );
+  }
+}
+
+class _HistoryTile extends StatelessWidget {
+  final Analysis analysis;
+
+  const _HistoryTile({required this.analysis});
+
+  @override
+  Widget build(BuildContext context) {
+    final grade = analysis.grade;
+    final color = grade == null ? Colors.grey : gradeColor(grade);
+
+    // `enhanced` (~70 KB) jauh lebih ringan daripada `original` yang bisa
+    // beberapa MB; cukup untuk thumbnail 44 px.
+    final thumbnail =
+        analysis.images['enhanced'] ?? analysis.images['original'];
+
+    final confidence = analysis.confidence;
+
+    return Card(
+      color: Colors.white,
+      elevation: 0,
+      child: ListTile(
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: thumbnail == null
+                ? Container(
+                    color: const Color(0xFFECE7D9),
+                    child: const Icon(Icons.grain, color: Colors.brown),
+                  )
+                : AuthNetworkImage(
+                    url: thumbnail,
+                    width: 44,
+                    height: 44,
+                    cacheWidth: 132,
+                  ),
+          ),
+        ),
+        title: Text(
+          analysis.sampleCode,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+        subtitle: Text(
+          [
+            _formatDate(analysis.createdAt),
+            if (confidence != null)
+              'keyakinan ${confidence.toStringAsFixed(1)}%',
+          ].join(' • '),
+          style: const TextStyle(fontSize: 11),
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              grade?.label ?? '-',
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.bold,
+                fontSize: 11,
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 18),
+          ],
+        ),
+        // Halaman hasil membaca Analysis dari `extra`.
+        onTap: () => context.push('/result', extra: analysis),
+      ),
+    );
+  }
+}
+
+class _Footer extends StatelessWidget {
+  final HistoryState state;
+
+  const _Footer({required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final summary = state.summary;
+
+    return Column(
+      children: [
+        if (state.loadingMore)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Center(
+              child: SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+        if (summary != null) ...[
+          const SizedBox(height: 4),
+          _MonthCard(summary: summary),
+        ],
+        // Tombol ekspor dipindahkan ke bottomNavigationBar agar selalu terlihat.
+      ],
+    );
+  }
+}
+
+class _MonthCard extends StatelessWidget {
+  final HistorySummary summary;
+
+  const _MonthCard({required this.summary});
+
+  @override
+  Widget build(BuildContext context) {
+    final avg = summary.monthAvgConfidence;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEEF3FF),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Ringkasan Bulan Ini',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '${summary.monthTotal} pengujian',
+            style: const TextStyle(
+              color: AppTheme.blue,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          if (avg != null) ...[
+            const SizedBox(height: 2),
+            Text(
+              'Rata-rata keyakinan model ${avg.toStringAsFixed(1)}%',
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final grade in Grade.values)
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(
+                        '${summary.countOf(grade)}',
+                        style: TextStyle(
+                          color: gradeColor(grade),
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        grade.label,
+                        style: const TextStyle(
+                          color: Colors.black54,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ],
       ),
     );
   }
+}
+
+class _Message extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _Message({
+    required this.icon,
+    required this.text,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+      child: Column(
+        children: [
+          Icon(icon, size: 48, color: Colors.black38),
+          const SizedBox(height: 12),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.black54),
+          ),
+          if (actionLabel != null) ...[
+            const SizedBox(height: 16),
+            OutlinedButton(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+String _formatDate(DateTime value) {
+  final d = value.toLocal();
+
+  String two(int n) => n.toString().padLeft(2, '0');
+
+  return '${d.day} ${_months[d.month - 1]} ${d.year}, '
+      '${two(d.hour)}:${two(d.minute)}';
 }

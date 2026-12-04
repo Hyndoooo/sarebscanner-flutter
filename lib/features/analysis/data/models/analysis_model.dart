@@ -17,10 +17,13 @@ class AnalysisModel extends Analysis {
     super.probabilities,
     super.selectedFeatureCount,
     super.modelVersion,
+    super.modelInfo,
     super.consistency,
     super.narrative,
     super.errorMessage,
     required super.createdAt,
+    super.images,
+    super.explanation,
   });
 
   factory AnalysisModel.fromJson(Map<String, dynamic> json) {
@@ -40,6 +43,7 @@ class AnalysisModel extends Analysis {
       probabilities: _probabilities(json['probabilities']),
       selectedFeatureCount: (json['selected_feature_count'] as num?)?.toInt(),
       modelVersion: json['model_version']?.toString(),
+      modelInfo: _map(json['model_info']),
       consistency: _consistency(json['consistency']?.toString()),
       narrative: json['narrative']?.toString(),
       errorMessage: json['error_message']?.toString(),
@@ -47,6 +51,8 @@ class AnalysisModel extends Analysis {
             json['created_at']?.toString() ?? '',
           ) ??
           DateTime.now(),
+      images: _images(json['images']),
+      explanation: _explanation(json['explanation']),
     );
   }
 
@@ -97,6 +103,57 @@ class AnalysisModel extends Analysis {
         key.toString(),
         item is num ? item.toDouble() : 0.0,
       ),
+    );
+  }
+
+  static Map<String, dynamic> _map(dynamic value) {
+    if (value is! Map) return {};
+    return Map<String, dynamic>.from(value);
+  }
+
+  static Map<String, String> _images(dynamic value) {
+    if (value is! Map) return {};
+    return value.map(
+      (key, item) => MapEntry(key.toString(), item.toString()),
+    );
+  }
+
+  static Explanation? _explanation(dynamic value) {
+    if (value is! Map) return null;
+
+    final causes = (value['causes'] as List? ?? [])
+        .whereType<Map>()
+        .map(
+          (c) => RecommendationCause(
+            key: c['key']?.toString() ?? '',
+            title: c['title']?.toString() ?? '',
+            explanation: c['explanation']?.toString() ?? '',
+            level: c['level']?.toString() ?? '',
+            cf: (c['cf'] as num?)?.toDouble() ?? 0,
+            details: (c['details'] as List? ?? [])
+                .whereType<Map>()
+                .map(
+                  (d) => CauseDetail(
+                    label: d['label']?.toString() ?? '',
+                    value: (d['value'] as num?)?.toDouble() ?? 0,
+                    limit: (d['limit'] as num?)?.toDouble() ?? 0,
+                    direction: d['direction']?.toString() ?? '',
+                  ),
+                )
+                .toList(),
+          ),
+        )
+        .toList();
+
+    final recommendations = (value['recommendations'] as List? ?? [])
+        .map((e) => e.toString())
+        .toList();
+
+    return Explanation(
+      status: value['status']?.toString() ?? '',
+      summary: value['summary']?.toString() ?? '',
+      causes: causes,
+      recommendations: recommendations,
     );
   }
 }

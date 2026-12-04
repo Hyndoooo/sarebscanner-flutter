@@ -23,12 +23,31 @@ import '../../features/analysis/domain/usecases/submit_analysis.dart';
 import '../../features/analysis/domain/usecases/watch_analysis.dart';
 import '../../features/analysis/presentation/bloc/analysis_bloc.dart';
 
+// HISTORY
+import '../../features/history/data/datasources/history_remote_datasource.dart';
+import '../../features/history/data/repositories/history_repository_impl.dart';
+import '../../features/history/domain/repositories/history_repository.dart';
+import '../../features/history/domain/usecases/export_history.dart';
+import '../../features/history/domain/usecases/get_history.dart';
+import '../../features/history/domain/usecases/get_history_summary.dart';
+import '../../features/history/presentation/bloc/history_bloc.dart';
+
+// BATCH
+import '../../features/batch/data/datasources/batch_remote_datasource.dart';
+import '../../features/batch/data/repositories/batch_repository_impl.dart';
+import '../../features/batch/domain/repositories/batch_repository.dart';
+import '../../features/batch/domain/usecases/create_batch.dart';
+import '../../features/batch/domain/usecases/get_batch.dart';
+import '../../features/batch/presentation/bloc/batch_bloc.dart';
+
+// HOME
+import '../../features/home/domain/usecases/get_recent_analyses.dart';
+import '../../features/home/presentation/bloc/home_bloc.dart';
+
 final sl = GetIt.instance;
 
 Future<void> initDependencies() async {
-  // ==========================================
   // CORE
-  // ==========================================
 
   if (!sl.isRegistered<FirebaseAuth>()) {
     sl.registerLazySingleton<FirebaseAuth>(
@@ -48,9 +67,7 @@ Future<void> initDependencies() async {
     );
   }
 
-  // ==========================================
   // AUTH DATA SOURCE
-  // ==========================================
 
   if (!sl.isRegistered<AuthRemoteDataSource>()) {
     sl.registerLazySingleton<AuthRemoteDataSource>(
@@ -61,9 +78,7 @@ Future<void> initDependencies() async {
     );
   }
 
-  // ==========================================
   // AUTH REPOSITORY
-  // ==========================================
 
   if (!sl.isRegistered<AuthRepository>()) {
     sl.registerLazySingleton<AuthRepository>(
@@ -73,9 +88,7 @@ Future<void> initDependencies() async {
     );
   }
 
-  // ==========================================
   // AUTH USE CASES
-  // ==========================================
 
   if (!sl.isRegistered<GetCurrentUser>()) {
     sl.registerLazySingleton<GetCurrentUser>(
@@ -95,9 +108,7 @@ Future<void> initDependencies() async {
     );
   }
 
-  // ==========================================
   // ANALYSIS DATA SOURCES
-  // ==========================================
 
   if (!sl.isRegistered<AnalysisRemoteDataSource>()) {
     sl.registerLazySingleton<AnalysisRemoteDataSource>(
@@ -111,9 +122,7 @@ Future<void> initDependencies() async {
     );
   }
 
-  // ==========================================
   // ANALYSIS REPOSITORY
-  // ==========================================
 
   if (!sl.isRegistered<AnalysisRepository>()) {
     sl.registerLazySingleton<AnalysisRepository>(
@@ -125,9 +134,7 @@ Future<void> initDependencies() async {
     );
   }
 
-  // ==========================================
   // ANALYSIS USE CASES
-  // ==========================================
 
   if (!sl.isRegistered<SubmitAnalysis>()) {
     sl.registerLazySingleton<SubmitAnalysis>(
@@ -141,9 +148,79 @@ Future<void> initDependencies() async {
     );
   }
 
-  // ==========================================
+  // HISTORY DATA SOURCE
+
+  if (!sl.isRegistered<HistoryRemoteDataSource>()) {
+    sl.registerLazySingleton<HistoryRemoteDataSource>(
+      () => HistoryRemoteDataSourceImpl(sl<Dio>()),
+    );
+  }
+
+  // HISTORY REPOSITORY
+
+  if (!sl.isRegistered<HistoryRepository>()) {
+    sl.registerLazySingleton<HistoryRepository>(
+      () => HistoryRepositoryImpl(
+        remote: sl<HistoryRemoteDataSource>(),
+      ),
+    );
+  }
+
+  // HISTORY USE CASES
+
+  if (!sl.isRegistered<GetHistory>()) {
+    sl.registerLazySingleton<GetHistory>(
+      () => GetHistory(sl<HistoryRepository>()),
+    );
+  }
+
+  if (!sl.isRegistered<GetHistorySummary>()) {
+    sl.registerLazySingleton<GetHistorySummary>(
+      () => GetHistorySummary(sl<HistoryRepository>()),
+    );
+  }
+
+  if (!sl.isRegistered<ExportHistory>()) {
+    sl.registerLazySingleton<ExportHistory>(
+      () => ExportHistory(sl<HistoryRepository>()),
+    );
+  }
+
+  // BATCH
+
+  if (!sl.isRegistered<BatchRemoteDataSource>()) {
+    sl.registerLazySingleton<BatchRemoteDataSource>(
+      () => BatchRemoteDataSourceImpl(sl<Dio>()),
+    );
+  }
+
+  if (!sl.isRegistered<BatchRepository>()) {
+    sl.registerLazySingleton<BatchRepository>(
+      () => BatchRepositoryImpl(remote: sl<BatchRemoteDataSource>()),
+    );
+  }
+
+  if (!sl.isRegistered<CreateBatch>()) {
+    sl.registerLazySingleton<CreateBatch>(
+      () => CreateBatch(sl<BatchRepository>()),
+    );
+  }
+
+  if (!sl.isRegistered<GetBatch>()) {
+    sl.registerLazySingleton<GetBatch>(
+      () => GetBatch(sl<BatchRepository>()),
+    );
+  }
+
+  // HOME
+
+  if (!sl.isRegistered<GetRecentAnalyses>()) {
+    sl.registerLazySingleton<GetRecentAnalyses>(
+      () => GetRecentAnalyses(sl<HistoryRepository>()),
+    );
+  }
+
   // BLOCS
-  // ==========================================
 
   if (!sl.isRegistered<AuthBloc>()) {
     sl.registerFactory<AuthBloc>(
@@ -160,6 +237,34 @@ Future<void> initDependencies() async {
       () => AnalysisBloc(
         submitAnalysis: sl<SubmitAnalysis>(),
         watchAnalysis: sl<WatchAnalysis>(),
+      ),
+    );
+  }
+
+  if (!sl.isRegistered<HistoryBloc>()) {
+    sl.registerFactory<HistoryBloc>(
+      () => HistoryBloc(
+        getHistory: sl<GetHistory>(),
+        getHistorySummary: sl<GetHistorySummary>(),
+        exportHistory: sl<ExportHistory>(),
+      ),
+    );
+  }
+
+  if (!sl.isRegistered<BatchBloc>()) {
+    sl.registerFactory<BatchBloc>(
+      () => BatchBloc(
+        createBatch: sl<CreateBatch>(),
+        getBatch: sl<GetBatch>(),
+        submitAnalysis: sl<SubmitAnalysis>(),
+      ),
+    );
+  }
+
+  if (!sl.isRegistered<HomeBloc>()) {
+    sl.registerFactory<HomeBloc>(
+      () => HomeBloc(
+        getRecentAnalyses: sl<GetRecentAnalyses>(),
       ),
     );
   }

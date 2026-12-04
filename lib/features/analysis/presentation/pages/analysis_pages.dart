@@ -9,6 +9,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../domain/usecases/submit_analysis.dart';
 import '../bloc/analysis_bloc.dart';
 import '../../domain/entities/analysis.dart';
+import '../../domain/entities/analysis_stage.dart';
+import '../widgets/auth_network_image.dart';
 
 class AnalysisProgressPage extends StatelessWidget {
   const AnalysisProgressPage({super.key});
@@ -33,48 +35,51 @@ class _AnalysisProgressView extends StatefulWidget {
   State<_AnalysisProgressView> createState() => _AnalysisProgressViewState();
 }
 
-class _AnalysisProgressViewState extends State<_AnalysisProgressView> {
-  final TextEditingController _sampleCodeController = TextEditingController();
-
+class _AnalysisProgressViewState extends State<_AnalysisProgressView>
+    with SingleTickerProviderStateMixin {
+  late final String _sampleCode;
+  late final AnimationController _glowController;
   bool _submitted = false;
 
   @override
+  void initState() {
+    super.initState();
+    _sampleCode = _generateSampleCode();
+    _glowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1100),
+    )..repeat(reverse: true);
+  }
+
+  String _generateSampleCode() {
+    final now = DateTime.now();
+    final date = '${now.year}${now.month.toString().padLeft(2, '0')}'
+        '${now.day.toString().padLeft(2, '0')}';
+    final time = '${now.hour.toString().padLeft(2, '0')}'
+        '${now.minute.toString().padLeft(2, '0')}'
+        '${now.second.toString().padLeft(2, '0')}';
+    final unique = (now.microsecond % 10000).toString().padLeft(4, '0');
+    return 'SRB-$date-$time-$unique';
+  }
+
+  @override
   void dispose() {
-    _sampleCodeController.dispose();
+    _glowController.dispose();
     super.dispose();
   }
 
   void _startAnalysis() {
     if (widget.image == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gambar sampel tidak ditemukan'),
-        ),
+        const SnackBar(content: Text('Gambar sampel tidak ditemukan')),
       );
       return;
     }
 
-    final sampleCode = _sampleCodeController.text.trim();
-
-    if (sampleCode.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Masukkan kode sampel terlebih dahulu'),
-        ),
-      );
-      return;
-    }
-
-    setState(() {
-      _submitted = true;
-    });
-
+    setState(() => _submitted = true);
     context.read<AnalysisBloc>().add(
           AnalysisSubmitted(
-            SubmitParams(
-              image: widget.image!,
-              sampleCode: sampleCode,
-            ),
+            SubmitParams(image: widget.image!, sampleCode: _sampleCode),
           ),
         );
   }
@@ -82,31 +87,42 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Detail Pemeriksaan'),
-      ),
+      appBar: AppBar(title: const Text('Detail Pemeriksaan')),
       body: BlocConsumer<AnalysisBloc, AnalysisState>(
         listener: (context, state) {
           if (state is AnalysisSuccess) {
             context.go('/result', extra: state.analysis);
           }
-
           if (state is AnalysisError) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(content: Text(state.message)),
             );
           }
-
-          if (state is AnalysisCancelledState) {
-            context.go('/home');
-          }
+          if (state is AnalysisCancelledState) context.go('/home');
         },
         builder: (context, state) {
           final Analysis? analysis =
               state is AnalysisInProgress ? state.analysis : null;
-
-          final progress = analysis?.progress ?? 0;
-          final stage = analysis?.stage ?? 'Menunggu proses analisis';
+          const stepTitles = [
+            'Akuisisi & Normalisasi Citra',
+            'Pre-processing Warna',
+            'Segmentasi Kontur Tiap Bulir',
+            'Ekstraksi Fitur Citra',
+            'Penerapan Fitur Terpilih (PSO)',
+            'Klasifikasi KNN',
+          ];
+          final int currentStep =
+              state is AnalysisInProgress ? state.displayStep : 0;
+          final int progress = state is AnalysisInProgress
+              ? (currentStep + 1) * 100 ~/ analysisStepCount
+              : 0;
+          final String stage = state is AnalysisInProgress
+              ? stepTitles[currentStep]
+              : (state is AnalysisUploading
+                  ? 'Mengunggah gambar sampel...'
+                  : 'Menunggu proses analisis');
+          final isWorking = _submitted &&
+              (state is AnalysisUploading || state is AnalysisInProgress);
 
           return ListView(
             padding: const EdgeInsets.all(22),
@@ -122,14 +138,9 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView> {
               const SizedBox(height: 8),
               const Text(
                 'Menganalisis Sampel Beras',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 15),
-
-              // Pratinjau gambar sampel
               Container(
                 height: 210,
                 clipBehavior: Clip.antiAlias,
@@ -138,52 +149,37 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView> {
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: widget.image == null
-                    ? const Icon(
-                        Icons.grain,
-                        size: 80,
-                        color: Colors.brown,
-                      )
-                    : Image.file(
-                        widget.image!,
-                        fit: BoxFit.cover,
-                      ),
+                    ? const Icon(Icons.grain, size: 80, color: Colors.brown)
+                    : Image.file(widget.image!, fit: BoxFit.cover),
               ),
-
               const SizedBox(height: 20),
-
-              // Input kode sampel
-              TextField(
-                controller: _sampleCodeController,
-                enabled: !_submitted,
+              InputDecorator(
                 decoration: const InputDecoration(
-                  labelText: 'Kode Sampel',
-                  hintText: 'Contoh: BR-001',
+                  labelText: 'Kode Sampel (dibuat otomatis)',
                   prefixIcon: Icon(Icons.qr_code),
                   border: OutlineInputBorder(),
                 ),
-              ),
-
-              const SizedBox(height: 18),
-
-              if (!_submitted)
-                ElevatedButton(
-                  onPressed: _startAnalysis,
-                  child: const Text('Mulai Analisis'),
+                child: SelectableText(
+                  _sampleCode,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-
-              // Informasi progres
+              ),
+              const SizedBox(height: 18),
+              if (!_submitted)
+                ElevatedButton.icon(
+                  onPressed: _startAnalysis,
+                  icon: const Icon(Icons.analytics_outlined),
+                  label: const Text('Mulai Analisis'),
+                ),
               if (_submitted) ...[
+                const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Text(
-                      'Progres Komputasi',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    const Text('Progres Komputasi',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
                     const Spacer(),
                     Text(
-                      '$progress%',
+                      state is AnalysisUploading ? 'Mengunggah' : '$progress%',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         color: AppTheme.blue,
@@ -191,78 +187,98 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 9),
-                LinearProgressIndicator(
-                  value: (progress / 100).clamp(0.0, 1.0),
-                  minHeight: 9,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  stage,
-                  style: const TextStyle(
-                    color: Colors.black54,
+                const SizedBox(height: 12),
+                AnimatedBuilder(
+                  animation: _glowController,
+                  builder: (context, child) {
+                    final pulse = 0.35 + (_glowController.value * 0.65);
+                    return Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        boxShadow: isWorking
+                            ? [
+                                BoxShadow(
+                                  color:
+                                      AppTheme.blue.withOpacity(0.35 * pulse),
+                                  blurRadius: 7 + (10 * pulse),
+                                  spreadRadius: 1 + pulse,
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: child,
+                    );
+                  },
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: state is AnalysisUploading ||
+                              (isWorking && progress == 0)
+                          ? null
+                          : progress / 100,
+                      minHeight: 11,
+                      backgroundColor: Colors.blue.withOpacity(0.12),
+                      valueColor:
+                          const AlwaysStoppedAnimation<Color>(AppTheme.blue),
+                    ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                Text(stage, style: const TextStyle(color: Colors.black54)),
               ],
-
               const SizedBox(height: 24),
-
-              const _Step(
+              _Step(
                 title: 'Akuisisi & Normalisasi Citra',
                 subtitle: 'Persiapan dan normalisasi gambar sampel.',
+                status: _stepStatus(0, currentStep, isWorking),
               ),
-              const _Step(
+              _Step(
                 title: 'Pre-processing Warna',
                 subtitle: 'Penyesuaian warna dan peningkatan kualitas citra.',
+                status: _stepStatus(1, currentStep, isWorking),
               ),
-              const _Step(
+              _Step(
                 title: 'Segmentasi Kontur Tiap Bulir',
                 subtitle: 'Deteksi area dan bentuk bulir beras.',
+                status: _stepStatus(2, currentStep, isWorking),
               ),
-              const _Step(
+              _Step(
                 title: 'Ekstraksi Fitur Citra',
                 subtitle: 'Menghitung fitur tekstur dan geometri bulir beras.',
+                status: _stepStatus(3, currentStep, isWorking),
               ),
-              const _Step(
-                title: 'Seleksi Fitur PSO',
+              _Step(
+                title: 'Penerapan Fitur Terpilih (PSO)',
                 subtitle:
-                    'Memilih fitur terbaik menggunakan Particle Swarm Optimization.',
+                    'Menerapkan fitur terbaik hasil optimasi PSO saat pelatihan.',
+                status: _stepStatus(4, currentStep, isWorking),
               ),
-              const _Step(
+              _Step(
                 title: 'Klasifikasi KNN',
                 subtitle:
                     'Menentukan kategori mutu menggunakan K-Nearest Neighbors.',
+                status: _stepStatus(5, currentStep, isWorking),
               ),
-
-              // Pesan kesalahan
               if (state is AnalysisError) ...[
                 const SizedBox(height: 12),
-                Text(
-                  state.message,
-                  style: const TextStyle(
-                    color: Colors.red,
-                  ),
-                ),
+                Text(state.message, style: const TextStyle(color: Colors.red)),
+                const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: () {
-                    setState(() {
-                      _submitted = false;
-                    });
-                  },
+                  onPressed: () => setState(() => _submitted = false),
                   child: const Text('Coba Lagi'),
                 ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => context.go('/scan'),
+                  child: const Text('Ambil Foto Lain'),
+                ),
               ],
-
-              // Tombol pembatalan hanya saat proses berlangsung
               if (state is AnalysisInProgress && analysis != null) ...[
                 const SizedBox(height: 18),
                 OutlinedButton(
-                  onPressed: () {
-                    context.read<AnalysisBloc>().add(
-                          AnalysisCancelled(analysis.id),
-                        );
-                  },
+                  onPressed: () => context
+                      .read<AnalysisBloc>()
+                      .add(AnalysisCancelled(analysis.id)),
                   child: const Text('Batalkan Analisis'),
                 ),
               ],
@@ -272,36 +288,59 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView> {
       ),
     );
   }
+
+  _StepStatus _stepStatus(int index, int current, bool working) {
+    if (!_submitted) return _StepStatus.upcoming;
+    if (index < current) return _StepStatus.completed;
+    if (index == current && working) return _StepStatus.active;
+    return _StepStatus.upcoming;
+  }
 }
+
+enum _StepStatus { completed, active, upcoming }
 
 class _Step extends StatelessWidget {
   final String title;
   final String subtitle;
+  final _StepStatus status;
 
   const _Step({
     required this.title,
     required this.subtitle,
+    required this.status,
   });
 
   @override
   Widget build(BuildContext context) {
+    final Color color;
+    final IconData icon;
+    switch (status) {
+      case _StepStatus.completed:
+        color = Colors.green;
+        icon = Icons.check_circle;
+        break;
+      case _StepStatus.active:
+        color = AppTheme.blue;
+        icon = Icons.autorenew;
+        break;
+      case _StepStatus.upcoming:
+        color = Colors.grey;
+        icon = Icons.radio_button_unchecked;
+        break;
+    }
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: const Icon(
-        Icons.radio_button_unchecked,
-        color: Colors.grey,
-      ),
+      leading: Icon(icon, color: color),
       title: Text(
         title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 13,
           fontWeight: FontWeight.w600,
+          color: status == _StepStatus.active ? AppTheme.blue : null,
         ),
       ),
-      subtitle: Text(
-        subtitle,
-        style: const TextStyle(fontSize: 11),
-      ),
+      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
     );
   }
 }
@@ -336,6 +375,19 @@ class AnalysisResultPage extends StatelessWidget {
         return Colors.red;
       default:
         return Colors.grey;
+    }
+  }
+
+  IconData _gradeIcon(Grade? grade) {
+    switch (grade) {
+      case Grade.bagus:
+        return Icons.check_circle;
+      case Grade.sedang:
+        return Icons.warning_amber_rounded;
+      case Grade.kurangBaik:
+        return Icons.cancel;
+      default:
+        return Icons.help_outline;
     }
   }
 
@@ -397,6 +449,11 @@ class AnalysisResultPage extends StatelessWidget {
 
     final analysis = extra;
     final color = _gradeColor(analysis.grade);
+    final explanation = analysis.explanation;
+    final originalUrl = analysis.images['original'];
+
+    final dynamic kValue = analysis.modelInfo['k'];
+    final dynamic accuracyValue = analysis.modelInfo['accuracy'];
 
     return Scaffold(
       appBar: AppBar(
@@ -409,7 +466,7 @@ class AnalysisResultPage extends StatelessWidget {
           Row(
             children: [
               Icon(
-                Icons.check_circle,
+                _gradeIcon(analysis.grade),
                 color: color,
               ),
               const SizedBox(width: 8),
@@ -429,8 +486,10 @@ class AnalysisResultPage extends StatelessWidget {
           const SizedBox(height: 8),
 
           Text(
-            analysis.narrative ??
-                'Klasifikasi mutu sampel berdasarkan model KNN-PSO.',
+            explanation?.summary.isNotEmpty == true
+                ? explanation!.summary
+                : (analysis.narrative ??
+                    'Klasifikasi mutu sampel berdasarkan model KNN-PSO.'),
             style: const TextStyle(
               color: Colors.black54,
               height: 1.5,
@@ -439,41 +498,85 @@ class AnalysisResultPage extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          // Identitas sampel
+          // Foto sampel
           Container(
-            padding: const EdgeInsets.all(18),
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: const Color(0xFFECE7D9),
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               children: [
-                const Icon(
-                  Icons.grain,
-                  size: 65,
-                  color: Colors.brown,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Kode Sampel: ${analysis.sampleCode}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
+                if (originalUrl != null)
+                  AuthNetworkImage(
+                    url: originalUrl,
+                    height: 220,
+                    width: double.infinity,
+                  )
+                else
+                  const Padding(
+                    padding: EdgeInsets.only(top: 18),
+                    child: Icon(
+                      Icons.grain,
+                      size: 65,
+                      color: Colors.brown,
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text(
+                    'Kode Sampel: ${analysis.sampleCode}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
 
+          // Hasil pengolahan citra
+          if (analysis.images.containsKey('enhanced') ||
+              analysis.images.containsKey('segmentation')) ...[
+            const SizedBox(height: 22),
+            const _SectionTitle('HASIL PENGOLAHAN CITRA'),
+            const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (analysis.images['enhanced'] != null)
+                  Expanded(
+                    child: _ProcessedTile(
+                      url: analysis.images['enhanced']!,
+                      caption: 'Normalisasi (CLAHE)',
+                    ),
+                  ),
+                if (analysis.images['segmentation'] != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ProcessedTile(
+                      url: analysis.images['segmentation']!,
+                      caption: 'Segmentasi kontur',
+                    ),
+                  ),
+                ],
+                if (analysis.images['mask'] != null) ...[
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _ProcessedTile(
+                      url: analysis.images['mask']!,
+                      caption: 'Mask biner',
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+
           const SizedBox(height: 22),
 
           // Confidence
-          const Text(
-            'TINGKAT KEYAKINAN MODEL',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
-            ),
-          ),
+          const _SectionTitle('TINGKAT KEYAKINAN MODEL'),
 
           const SizedBox(height: 12),
 
@@ -486,16 +589,18 @@ class AnalysisResultPage extends StatelessWidget {
             ),
           ),
 
+          if (kValue != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              'Dihitung dari suara $kValue tetangga terdekat pada model KNN.',
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+          ],
+
           const SizedBox(height: 20),
 
           // Probabilitas setiap kelas
-          const Text(
-            'PROBABILITAS KLASIFIKASI',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
-            ),
-          ),
+          const _SectionTitle('PROBABILITAS KLASIFIKASI'),
 
           const SizedBox(height: 12),
 
@@ -546,16 +651,71 @@ class AnalysisResultPage extends StatelessWidget {
               );
             }),
 
-          const SizedBox(height: 12),
+          // Mengapa mutu ini & rekomendasi
+          if (explanation != null) ...[
+            const SizedBox(height: 14),
+            _SectionTitle(
+              explanation.meetsStandard
+                  ? 'EVALUASI MUTU'
+                  : 'MENGAPA MUTU BELUM BAGUS',
+            ),
+            const SizedBox(height: 10),
+            if (explanation.meetsStandard)
+              _InfoCard(
+                color: AppTheme.green,
+                icon: Icons.verified_outlined,
+                text: explanation.summary,
+              )
+            else if (explanation.causes.isEmpty)
+              _InfoCard(
+                color: Colors.blueGrey,
+                icon: Icons.info_outline,
+                text: explanation.summary,
+              )
+            else
+              ...explanation.causes.map((c) => _CauseCard(cause: c)),
+            if (explanation.recommendations.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              const _SectionTitle('REKOMENDASI'),
+              const SizedBox(height: 10),
+              ...explanation.recommendations.map(
+                (text) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 2),
+                        child: Icon(
+                          Icons.lightbulb_outline,
+                          size: 18,
+                          color: Colors.amber,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          text,
+                          style: const TextStyle(height: 1.4),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Rekomendasi bersifat umum dan berasal dari analisis fitur citra; '
+                'sesuaikan dengan standar mutu beras yang berlaku.',
+                style: TextStyle(color: Colors.black45, fontSize: 11),
+              ),
+            ],
+          ],
+
+          const SizedBox(height: 20),
 
           // Parameter model
-          const Text(
-            'PARAMETER MODEL',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 11,
-            ),
-          ),
+          const _SectionTitle('PARAMETER MODEL'),
 
           const SizedBox(height: 8),
 
@@ -573,6 +733,18 @@ class AnalysisResultPage extends StatelessWidget {
             label: 'Fitur Terpilih',
             value: analysis.selectedFeatureCount?.toString() ?? '-',
           ),
+
+          if (kValue != null)
+            _ResultParameter(
+              label: 'Jumlah Tetangga (k)',
+              value: kValue.toString(),
+            ),
+
+          if (accuracyValue is num)
+            _ResultParameter(
+              label: 'Akurasi Uji Model',
+              value: '${(accuracyValue * 100).toStringAsFixed(2)}%',
+            ),
 
           _ResultParameter(
             label: 'Versi Model',
@@ -609,8 +781,180 @@ class AnalysisResultPage extends StatelessWidget {
 }
 
 // ======================================================
-// KOMPONEN PARAMETER HASIL
+// KOMPONEN HASIL
 // ======================================================
+
+class _SectionTitle extends StatelessWidget {
+  final String text;
+
+  const _SectionTitle(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontWeight: FontWeight.bold,
+        fontSize: 11,
+      ),
+    );
+  }
+}
+
+class _ProcessedTile extends StatelessWidget {
+  final String url;
+  final String caption;
+
+  const _ProcessedTile({required this.url, required this.caption});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: AuthNetworkImage(url: url),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          caption,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 11, color: Colors.black54),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoCard extends StatelessWidget {
+  final Color color;
+  final IconData icon;
+  final String text;
+
+  const _InfoCard({
+    required this.color,
+    required this.icon,
+    required this.text,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(height: 1.4))),
+        ],
+      ),
+    );
+  }
+}
+
+class _CauseCard extends StatelessWidget {
+  final RecommendationCause cause;
+
+  const _CauseCard({required this.cause});
+
+  Color get _levelColor {
+    switch (cause.level) {
+      case 'Tinggi':
+        return Colors.red;
+      case 'Sedang':
+        return Colors.orange;
+      default:
+        return Colors.blueGrey;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final levelColor = _levelColor;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.black12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  cause.title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: levelColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${(cause.cf * 100).round()}% · ${cause.level}',
+                  style: TextStyle(
+                    color: levelColor,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            cause.explanation,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 12,
+              height: 1.4,
+            ),
+          ),
+          if (cause.details.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ...cause.details.map(
+              (d) => Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('• '),
+                    Expanded(
+                      child: Text(
+                        '${d.label}: ${d.value.toStringAsFixed(2)} '
+                        '(${d.direction}, batas Bagus ${d.limit.toStringAsFixed(2)})',
+                        style: const TextStyle(fontSize: 12, height: 1.35),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
 
 class _ResultParameter extends StatelessWidget {
   final String label;

@@ -17,11 +17,12 @@ class AnalysisUploading extends AnalysisState {
 
 class AnalysisInProgress extends AnalysisState {
   final Analysis analysis;
+  final int displayStep;
 
-  const AnalysisInProgress(this.analysis);
+  const AnalysisInProgress(this.analysis, {this.displayStep = 0});
 
   @override
-  List<Object?> get props => [analysis];
+  List<Object?> get props => [analysis, displayStep];
 }
 
 class AnalysisSuccess extends AnalysisState {

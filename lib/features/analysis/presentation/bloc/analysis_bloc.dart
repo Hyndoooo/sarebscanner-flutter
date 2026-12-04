@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../domain/entities/analysis.dart';
+import '../../domain/entities/analysis_stage.dart';
 import '../../domain/usecases/submit_analysis.dart';
 import '../../domain/usecases/watch_analysis.dart';
 
@@ -15,6 +17,9 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
   final WatchAnalysis watchAnalysis;
 
   StreamSubscription? _analysisSubscription;
+  int _shownStep = -1;
+  bool _stopped = false;
+  static const _stepDelay = Duration(milliseconds: 450);
 
   AnalysisBloc({
     required this.submitAnalysis,
@@ -23,7 +28,7 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
     on<AnalysisSubmitted>(_onAnalysisSubmitted);
     on<AnalysisWatchRequested>(_onAnalysisWatchRequested);
     on<AnalysisCancelled>(_onAnalysisCancelled);
-    on<_AnalysisUpdated>(_onAnalysisUpdated);
+    on<_AnalysisUpdated>(_onAnalysisUpdated, transformer: sequential());
     on<_AnalysisFailed>(_onAnalysisFailed);
   }
 
@@ -31,6 +36,8 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
     AnalysisSubmitted event,
     Emitter<AnalysisState> emit,
   ) async {
+    _shownStep = -1;
+    _stopped = false;
     emit(const AnalysisUploading());
 
     final result = await submitAnalysis(event.params);
@@ -68,19 +75,42 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
     );
   }
 
+  /// Menampilkan tiap tahap minimal sebentar agar tidak terlewat
+  /// ketika backend menyelesaikan beberapa tahap dalam satu polling.
+  Future<void> _advanceTo(
+    int target,
+    Analysis analysis,
+    Emitter<AnalysisState> emit,
+  ) async {
+    while (_shownStep < target && !_stopped && !emit.isDone) {
+      _shownStep++;
+      emit(AnalysisInProgress(analysis, displayStep: _shownStep));
+      await Future.delayed(_stepDelay);
+    }
+  }
+
   Future<void> _onAnalysisUpdated(
     _AnalysisUpdated event,
     Emitter<AnalysisState> emit,
   ) async {
+    if (_stopped) return;
+
     final analysis = event.analysis;
 
     switch (analysis.status) {
       case AnalysisStatus.processing:
-        emit(AnalysisInProgress(analysis));
+        await _advanceTo(analysisStepIndex(analysis), analysis, emit);
+        if (!_stopped && !emit.isDone) {
+          emit(AnalysisInProgress(
+            analysis,
+            displayStep: _shownStep < 0 ? 0 : _shownStep,
+          ));
+        }
         break;
       case AnalysisStatus.done:
         await _analysisSubscription?.cancel();
-        emit(AnalysisSuccess(analysis));
+        await _advanceTo(analysisStepCount - 1, analysis, emit);
+        if (!_stopped && !emit.isDone) emit(AnalysisSuccess(analysis));
         break;
       case AnalysisStatus.failed:
         await _analysisSubscription?.cancel();
@@ -107,12 +137,14 @@ class AnalysisBloc extends Bloc<AnalysisEvent, AnalysisState> {
     AnalysisCancelled event,
     Emitter<AnalysisState> emit,
   ) async {
+    _stopped = true;
     await _analysisSubscription?.cancel();
     emit(const AnalysisCancelledState());
   }
 
   @override
   Future<void> close() async {
+    _stopped = true;
     await _analysisSubscription?.cancel();
     return super.close();
   }

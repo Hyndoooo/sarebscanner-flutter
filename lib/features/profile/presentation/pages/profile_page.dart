@@ -169,7 +169,7 @@ class ProfilePage extends StatelessWidget {
                                   ? Theme.of(context).colorScheme.primary
                                   : null,
                             ),
-                            title: const Text('Mode Malam'),
+                            title: const Text('Mode Gelap'),
                             trailing: Radio<ThemeMode>(
                               value: ThemeMode.dark,
                               groupValue: themeMode,

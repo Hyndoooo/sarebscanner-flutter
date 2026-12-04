@@ -36,6 +36,8 @@ class _HomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -81,17 +83,17 @@ class _HomeView extends StatelessWidget {
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Analisis morfologi dan tekstur bulir beras berdasarkan standar SNI.',
-              style: TextStyle(color: Colors.black54),
+              style: TextStyle(color: colors.onSurfaceVariant),
             ),
             const SizedBox(height: 22),
             Container(
               padding: const EdgeInsets.all(17),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colors.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0xFFE8ECF4)),
+                border: Border.all(color: colors.outlineVariant),
               ),
               child: Column(
                 children: [
@@ -113,10 +115,13 @@ class _HomeView extends StatelessWidget {
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                   ),
                   const SizedBox(height: 5),
-                  const Text(
+                  Text(
                     'Ambil foto sampel beras atau pilih gambar dari galeri untuk melakukan analisis klasifikasi.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.black54, fontSize: 12),
+                    style: TextStyle(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 12,
+                    ),
                   ),
                   const SizedBox(height: 15),
                   ElevatedButton.icon(
@@ -191,12 +196,14 @@ class _RecentSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final secondary = Theme.of(context).colorScheme.onSurfaceVariant;
+
     return BlocBuilder<HomeBloc, HomeState>(
       builder: (context, state) {
         if (state.recent.isEmpty &&
             (state.status == HomeStatus.initial ||
                 state.status == HomeStatus.loading)) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Center(child: CircularProgressIndicator()),
           );
@@ -210,7 +217,7 @@ class _RecentSection extends StatelessWidget {
                 Text(
                   state.message ?? 'Analisis terbaru gagal dimuat.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.black54),
+                  style: TextStyle(color: secondary),
                 ),
                 const SizedBox(height: 8),
                 OutlinedButton(
@@ -224,12 +231,12 @@ class _RecentSection extends StatelessWidget {
         }
 
         if (state.recent.isEmpty) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
             child: Text(
               'Belum ada analisis. Mulai pemindaian pertama Anda.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54),
+              style: TextStyle(color: secondary),
             ),
           );
         }
@@ -278,7 +285,10 @@ class _Benchmark extends StatelessWidget {
                 ),
                 Text(
                   detail,
-                  style: const TextStyle(color: Colors.black54, fontSize: 11),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -307,7 +317,6 @@ class _RecentItem extends StatelessWidget {
     final confidence = analysis.confidence;
 
     return Card(
-      color: Colors.white,
       elevation: 0,
       child: ListTile(
         leading: ClipRRect(
@@ -317,7 +326,8 @@ class _RecentItem extends StatelessWidget {
             height: 42,
             child: thumbnail == null
                 ? Container(
-                    color: const Color(0xFFECE7D9),
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     child: const Icon(Icons.grain, color: Colors.brown),
                   )
                 : AuthNetworkImage(

@@ -224,7 +224,12 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(stage, style: const TextStyle(color: Colors.black54)),
+                Text(
+                  stage,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
               const SizedBox(height: 24),
               _Step(
@@ -490,8 +495,8 @@ class AnalysisResultPage extends StatelessWidget {
                 ? explanation!.summary
                 : (analysis.narrative ??
                     'Klasifikasi mutu sampel berdasarkan model KNN-PSO.'),
-            style: const TextStyle(
-              color: Colors.black54,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               height: 1.5,
             ),
           ),
@@ -502,7 +507,7 @@ class AnalysisResultPage extends StatelessWidget {
           Container(
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: const Color(0xFFECE7D9),
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
@@ -593,7 +598,10 @@ class AnalysisResultPage extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Dihitung dari suara $kValue tetangga terdekat pada model KNN.',
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
 
@@ -605,10 +613,10 @@ class AnalysisResultPage extends StatelessWidget {
           const SizedBox(height: 12),
 
           if (analysis.probabilities.isEmpty)
-            const Text(
+            Text(
               'Data probabilitas tidak tersedia.',
               style: TextStyle(
-                color: Colors.black54,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             )
           else
@@ -704,10 +712,13 @@ class AnalysisResultPage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Rekomendasi bersifat umum dan berasal dari analisis fitur citra; '
                 'sesuaikan dengan standar mutu beras yang berlaku.',
-                style: TextStyle(color: Colors.black45, fontSize: 11),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 11,
+                ),
               ),
             ],
           ],
@@ -822,7 +833,10 @@ class _ProcessedTile extends StatelessWidget {
         Text(
           caption,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 11, color: Colors.black54),
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -885,7 +899,9 @@ class _CauseCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.black12),
+        border: Border.all(
+          color: Theme.of(context).colorScheme.outlineVariant,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -923,8 +939,8 @@ class _CauseCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             cause.explanation,
-            style: const TextStyle(
-              color: Colors.black54,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
               height: 1.4,
             ),
@@ -974,8 +990,8 @@ class _ResultParameter extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: const TextStyle(
-                color: Colors.black54,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
           ),

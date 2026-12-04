@@ -122,10 +122,12 @@ class _BatchViewState extends State<_BatchView> {
           style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Pilih beberapa foto beras untuk diproses sebagai satu lot. '
           'Tiap foto dianalisis sendiri, lalu hasilnya dirangkum.',
-          style: TextStyle(color: Colors.black54),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 18),
         TextField(
@@ -155,7 +157,7 @@ class _BatchViewState extends State<_BatchView> {
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Column(
+            child: Column(
               children: [
                 Icon(Icons.collections_outlined,
                     size: 48, color: AppTheme.blue),
@@ -164,7 +166,10 @@ class _BatchViewState extends State<_BatchView> {
                 SizedBox(height: 4),
                 Text(
                   'Maksimal $kMaxBatchFiles gambar per batch',
-                  style: TextStyle(color: Colors.black54, fontSize: 12),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -246,7 +251,9 @@ class _BatchViewState extends State<_BatchView> {
           done
               ? 'Batch selesai diproses'
               : 'Memproses $finishedCount dari $total sampel...',
-          style: const TextStyle(color: Colors.black54),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 12),
         ClipRRect(
@@ -334,7 +341,10 @@ class _SummaryCard extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 'Rata-rata keyakinan: ${s!.avgConfidence!.toStringAsFixed(1)}%',
-                style: const TextStyle(color: Colors.black54, fontSize: 12),
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
             ],
           ],
@@ -355,7 +365,7 @@ class _SampleTile extends StatelessWidget {
     final a = analysis;
 
     String label;
-    Color color = Colors.black54;
+    Color color = Theme.of(context).colorScheme.onSurfaceVariant;
     VoidCallback? onTap;
 
     if (file.status == UploadStatus.failed) {

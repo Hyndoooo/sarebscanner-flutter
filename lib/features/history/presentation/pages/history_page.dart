@@ -268,6 +268,7 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final bloc = context.read<HistoryBloc>();
     final total = state.summary?.total;
 
@@ -280,7 +281,7 @@ class _Header extends StatelessWidget {
           total == null
               ? 'Catatan pengujian mutu beras'
               : 'Total $total catatan pengujian mutu beras',
-          style: const TextStyle(color: Colors.black54),
+          style: TextStyle(color: colors.onSurfaceVariant),
         ),
         const SizedBox(height: 15),
         TextField(
@@ -313,9 +314,9 @@ class _Header extends StatelessWidget {
           state.filter.isFiltering
               ? '$count HASIL'
               : '$count PENGUJIAN TERBARU',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 10,
-            color: Colors.black54,
+            color: colors.onSurfaceVariant,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -343,7 +344,6 @@ class _HistoryTile extends StatelessWidget {
     final confidence = analysis.confidence;
 
     return Card(
-      color: Colors.white,
       elevation: 0,
       child: ListTile(
         leading: ClipRRect(
@@ -353,7 +353,8 @@ class _HistoryTile extends StatelessWidget {
             height: 44,
             child: thumbnail == null
                 ? Container(
-                    color: const Color(0xFFECE7D9),
+                    color:
+                        Theme.of(context).colorScheme.surfaceContainerHighest,
                     child: const Icon(Icons.grain, color: Colors.brown),
                   )
                 : AuthNetworkImage(
@@ -444,7 +445,10 @@ class _MonthCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF3FF),
+        color: Theme.of(context)
+            .colorScheme
+            .primaryContainer
+            .withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -467,7 +471,10 @@ class _MonthCard extends StatelessWidget {
             const SizedBox(height: 2),
             Text(
               'Rata-rata keyakinan model ${avg.toStringAsFixed(1)}%',
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                fontSize: 12,
+              ),
             ),
           ],
           const SizedBox(height: 12),
@@ -487,8 +494,8 @@ class _MonthCard extends StatelessWidget {
                       ),
                       Text(
                         grade.label,
-                        style: const TextStyle(
-                          color: Colors.black54,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
                           fontSize: 11,
                         ),
                       ),
@@ -522,12 +529,18 @@ class _Message extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
       child: Column(
         children: [
-          Icon(icon, size: 48, color: Colors.black38),
+          Icon(
+            icon,
+            size: 48,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.black54),
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           if (actionLabel != null) ...[
             const SizedBox(height: 16),

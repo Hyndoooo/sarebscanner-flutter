@@ -78,9 +78,11 @@ class LoginPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 7),
-                const Text(
+                Text(
                   'Masuk untuk melanjutkan ke aplikasi.',
-                  style: TextStyle(color: Colors.black54),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 25),
                 const _InfoBox(),
@@ -101,12 +103,12 @@ class LoginPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Center(
+                Center(
                   child: Text(
                     'Gunakan akun Google untuk masuk ke SarebScanner.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: Colors.black54,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 13,
                     ),
                   ),
@@ -135,12 +137,12 @@ class LoginPage extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const Center(
+                Center(
                   child: Text(
                     'Autentikasi menggunakan Firebase',
                     style: TextStyle(
                       fontSize: 11,
-                      color: Colors.grey,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -161,7 +163,10 @@ class _InfoBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF3FF),
+        color: Theme.of(context)
+            .colorScheme
+            .primaryContainer
+            .withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(13),
       ),
       child: const Row(

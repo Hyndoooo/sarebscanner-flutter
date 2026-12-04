@@ -121,7 +121,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               decoration: BoxDecoration(
                                   color: i == index
                                       ? AppTheme.blue
-                                      : Colors.black12,
+                                      : Theme.of(context)
+                                          .colorScheme
+                                          .outlineVariant,
                                   borderRadius: BorderRadius.circular(8))))),
                   const SizedBox(height: 25),
                   Text(item.$1,
@@ -130,8 +132,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   const SizedBox(height: 12),
                   Text(item.$2,
                       textAlign: TextAlign.center,
-                      style:
-                          const TextStyle(color: Colors.black54, height: 1.5)),
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        height: 1.5,
+                      )),
                   const Spacer(),
                   ElevatedButton(
                       onPressed:

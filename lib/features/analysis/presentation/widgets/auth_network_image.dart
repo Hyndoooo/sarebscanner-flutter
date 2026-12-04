@@ -36,12 +36,13 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
   }
 
   Widget _placeholder({IconData icon = Icons.image_outlined}) {
+    final colors = Theme.of(context).colorScheme;
     return Container(
       height: widget.height,
       width: widget.width,
-      color: const Color(0xFFE8EAF0),
+      color: colors.surfaceContainerHighest,
       alignment: Alignment.center,
-      child: Icon(icon, color: Colors.black38),
+      child: Icon(icon, color: colors.onSurfaceVariant),
     );
   }
 
@@ -54,7 +55,7 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
           return Container(
             height: widget.height,
             width: widget.width,
-            color: const Color(0xFFE8EAF0),
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
             alignment: Alignment.center,
             child: const SizedBox(
               width: 22,
@@ -80,7 +81,7 @@ class _AuthNetworkImageState extends State<AuthNetworkImage> {
             return Container(
               height: widget.height,
               width: widget.width,
-              color: const Color(0xFFE8EAF0),
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
               alignment: Alignment.center,
               child: const SizedBox(
                 width: 22,

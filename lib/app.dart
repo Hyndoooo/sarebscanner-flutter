@@ -19,7 +19,7 @@ class SerabScannerApp extends StatelessWidget {
           // Tema cerah
           theme: AppTheme.light,
 
-          // Tema malam
+          // Tema gelap
           darkTheme: AppTheme.dark,
 
           // Tema aktif berdasarkan pilihan pengguna

@@ -1,8 +1,6 @@
-import 'package:cross_file/cross_file.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -12,6 +10,7 @@ import '../../../analysis/domain/entities/grade_label.dart';
 import '../../../analysis/presentation/widgets/auth_network_image.dart';
 import '../../domain/entities/history_summary.dart';
 import '../bloc/history_bloc.dart';
+import 'export_preview_pages.dart';
 
 class HistoryPage extends StatelessWidget {
   const HistoryPage({super.key});
@@ -88,12 +87,12 @@ class _HistoryViewState extends State<_HistoryView> {
           }
 
           final file = state.exportedFile;
-          if (file != null) {
-            SharePlus.instance.share(
-              ShareParams(
-                files: [XFile(file.path)],
-                subject: 'Rekap Riwayat SarebScanner',
-                text: 'Rekap riwayat analisis SarebScanner',
+          if (file != null && mounted) {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => file.name.toLowerCase().endsWith('.pdf')
+                    ? PdfPreviewPage(file: file)
+                    : CsvPreviewPage(file: file),
               ),
             );
           }

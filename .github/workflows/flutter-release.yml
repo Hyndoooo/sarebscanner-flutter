@@ -143,10 +143,14 @@ jobs:
   windows-release:
     name: Build Windows Release
     needs: quality
-    runs-on: windows-2022
+    runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Install unzip
+        shell: powershell
+        run: choco install unzip --yes --no-progress
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2

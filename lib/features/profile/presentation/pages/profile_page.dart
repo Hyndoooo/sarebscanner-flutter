@@ -18,248 +18,322 @@ class ProfilePage extends StatelessWidget {
         ),
         centerTitle: false,
       ),
-      body: BlocBuilder<AuthBloc, AuthState>(
-        builder: (context, state) {
-          if (state is Authenticated) {
-            final user = state.user;
+      body: SafeArea(
+        child: BlocBuilder<AuthBloc, AuthState>(
+          builder: (context, state) {
+            if (state is Authenticated) {
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final screenHeight = MediaQuery.sizeOf(context).height;
+                  final isSmallScreen = screenHeight < 700;
+                  final isLargeScreen = screenHeight >= 800;
+                  final horizontalPadding =
+                      isSmallScreen ? 12.0 : (isLargeScreen ? 20.0 : 16.0);
+                  final sectionGap =
+                      isSmallScreen ? 8.0 : (isLargeScreen ? 18.0 : 14.0);
+                  final labelGap = isSmallScreen ? 4.0 : 8.0;
+                  final avatarDiameter =
+                      isSmallScreen ? 56.0 : (isLargeScreen ? 86.0 : 76.0);
+                  final profilePadding =
+                      isSmallScreen ? 10.0 : (isLargeScreen ? 20.0 : 16.0);
 
-            final name =
-                user.fullName.trim().isNotEmpty ? user.fullName : 'Pengguna';
-
-            final email = user.email.trim().isNotEmpty ? user.email : '-';
-
-            final photoUrl = user.photoUrl;
-
-            return ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                // PROFILE HEADER
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .primaryContainer
-                        .withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Column(
-                    children: [
-                      CircleAvatar(
-                        radius: 43,
-                        backgroundColor: Theme.of(context).colorScheme.surface,
-                        child: ClipOval(
-                          child: photoUrl != null && photoUrl.isNotEmpty
-                              ? Image.network(
-                                  photoUrl,
-                                  width: 86,
-                                  height: 86,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) {
-                                    return const Icon(
-                                      Icons.person,
-                                      size: 48,
-                                    );
-                                  },
-                                )
-                              : const Icon(
-                                  Icons.person,
-                                  size: 48,
-                                ),
-                        ),
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      horizontalPadding,
+                      isSmallScreen ? 8 : 12,
+                      horizontalPadding,
+                      isSmallScreen ? 16 : 20,
+                    ),
+                    physics: const ClampingScrollPhysics(),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
                       ),
-                      const SizedBox(height: 14),
-                      Text(
-                        name,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        email,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.surface,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.verified_user_outlined,
-                              size: 15,
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            const Text(
-                              'Google Account',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 28),
-
-                // THEME SECTION
-                const Text(
-                  'Tampilan',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                Card(
-                  elevation: 0,
-                  child: BlocBuilder<ThemeCubit, ThemeMode>(
-                    builder: (context, themeMode) {
-                      final isDark = themeMode == ThemeMode.dark;
-
-                      return RadioGroup<ThemeMode>(
-                        groupValue: themeMode,
-                        onChanged: (value) {
-                          if (value != null) {
-                            context.read<ThemeCubit>().setThemeMode(value);
-                          }
-                        },
+                      child: IntrinsicHeight(
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            ListTile(
-                              leading: Icon(
-                                Icons.light_mode_outlined,
-                                color: !isDark
-                                    ? Theme.of(context).colorScheme.primary
-                                    : null,
+                            Container(
+                              padding: EdgeInsets.all(profilePadding),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer
+                                    .withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(20),
                               ),
-                              title: const Text('Mode Cerah'),
-                              trailing: const Radio<ThemeMode>(
-                                value: ThemeMode.light,
+                              child: Column(
+                                children: [
+                                  Container(
+                                    width: avatarDiameter,
+                                    height: avatarDiameter,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color:
+                                          Theme.of(context).colorScheme.surface,
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: state.user.photoUrl != null &&
+                                            state.user.photoUrl!.isNotEmpty
+                                        ? Image.network(
+                                            state.user.photoUrl!,
+                                            width: avatarDiameter,
+                                            height: avatarDiameter,
+                                            fit: BoxFit.cover,
+                                            errorBuilder:
+                                                (context, error, stackTrace) {
+                                              return Icon(
+                                                Icons.person,
+                                                size: avatarDiameter * 0.56,
+                                              );
+                                            },
+                                          )
+                                        : Icon(
+                                            Icons.person,
+                                            size: avatarDiameter * 0.56,
+                                          ),
+                                  ),
+                                  SizedBox(
+                                    height: isSmallScreen ? 6 : 10,
+                                  ),
+                                  Text(
+                                    state.user.fullName.trim().isNotEmpty
+                                        ? state.user.fullName
+                                        : 'Pengguna',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: isSmallScreen ? 17 : 19,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: isSmallScreen ? 2 : 4,
+                                  ),
+                                  Text(
+                                    state.user.email.trim().isNotEmpty
+                                        ? state.user.email
+                                        : '-',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: isSmallScreen ? 12 : 13,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: isSmallScreen ? 6 : 10,
+                                  ),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: isSmallScreen ? 5 : 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Theme.of(context).colorScheme.surface,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.verified_user_outlined,
+                                          size: 15,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Text(
+                                          'Google Account',
+                                          style: TextStyle(fontSize: 12),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
-                              onTap: () {
-                                context
-                                    .read<ThemeCubit>()
-                                    .setThemeMode(ThemeMode.light);
-                              },
                             ),
-                            const Divider(height: 1),
-                            ListTile(
-                              leading: Icon(
-                                Icons.dark_mode_outlined,
-                                color: isDark
-                                    ? Theme.of(context).colorScheme.primary
+                            SizedBox(height: sectionGap),
+                            const Text(
+                              'Tampilan',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: labelGap),
+                            Card(
+                              elevation: 0,
+                              margin: EdgeInsets.zero,
+                              child: BlocBuilder<ThemeCubit, ThemeMode>(
+                                builder: (context, themeMode) {
+                                  final isDark = themeMode == ThemeMode.dark;
+
+                                  return RadioGroup<ThemeMode>(
+                                    groupValue: themeMode,
+                                    onChanged: (value) {
+                                      if (value != null) {
+                                        context
+                                            .read<ThemeCubit>()
+                                            .setThemeMode(value);
+                                      }
+                                    },
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        ListTile(
+                                          dense: isSmallScreen,
+                                          visualDensity: isSmallScreen
+                                              ? VisualDensity.compact
+                                              : null,
+                                          leading: Icon(
+                                            Icons.light_mode_outlined,
+                                            color: !isDark
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                : null,
+                                          ),
+                                          title: const Text('Mode Cerah'),
+                                          trailing: const Radio<ThemeMode>(
+                                            value: ThemeMode.light,
+                                          ),
+                                          onTap: () {
+                                            context
+                                                .read<ThemeCubit>()
+                                                .setThemeMode(
+                                                  ThemeMode.light,
+                                                );
+                                          },
+                                        ),
+                                        const Divider(height: 1),
+                                        ListTile(
+                                          dense: isSmallScreen,
+                                          visualDensity: isSmallScreen
+                                              ? VisualDensity.compact
+                                              : null,
+                                          leading: Icon(
+                                            Icons.dark_mode_outlined,
+                                            color: isDark
+                                                ? Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                : null,
+                                          ),
+                                          title: const Text('Mode Gelap'),
+                                          trailing: const Radio<ThemeMode>(
+                                            value: ThemeMode.dark,
+                                          ),
+                                          onTap: () {
+                                            context
+                                                .read<ThemeCubit>()
+                                                .setThemeMode(
+                                                  ThemeMode.dark,
+                                                );
+                                          },
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            SizedBox(height: sectionGap),
+                            const Text(
+                              'Tentang',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            SizedBox(height: labelGap),
+                            Card(
+                              elevation: 0,
+                              margin: EdgeInsets.zero,
+                              child: ListTile(
+                                dense: isSmallScreen,
+                                visualDensity: isSmallScreen
+                                    ? VisualDensity.compact
                                     : null,
+                                leading: const Icon(Icons.info_outline),
+                                title: const Text('Tentang SarebScanner'),
+                                subtitle: isSmallScreen
+                                    ? null
+                                    : const Text(
+                                        'Informasi mengenai aplikasi',
+                                      ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: () {
+                                  showAboutDialog(
+                                    context: context,
+                                    applicationName: 'SarebScanner',
+                                    applicationLegalese:
+                                        'Aplikasi analisis dan klasifikasi mutu beras.',
+                                  );
+                                },
                               ),
-                              title: const Text('Mode Gelap'),
-                              trailing: const Radio<ThemeMode>(
-                                value: ThemeMode.dark,
-                              ),
-                              onTap: () {
+                            ),
+                            SizedBox(height: sectionGap),
+                            OutlinedButton.icon(
+                              onPressed: () {
                                 context
-                                    .read<ThemeCubit>()
-                                    .setThemeMode(ThemeMode.dark);
+                                    .read<AuthBloc>()
+                                    .add(const AuthLogoutRequested());
+                                context.go('/login');
                               },
+                              icon: const Icon(Icons.logout),
+                              label: const Text('Keluar'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.red,
+                                minimumSize: Size(
+                                  double.infinity,
+                                  isSmallScreen ? 40 : 48,
+                                ),
+                                side: const BorderSide(
+                                  color: Colors.red,
+                                ),
+                              ),
+                            ),
+                            SizedBox(
+                              height: isSmallScreen ? 6 : 8,
+                            ),
+                            Center(
+                              child: Text(
+                                'SarebScanner',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                      );
-                    },
-                  ),
-                ),
-
-                const SizedBox(height: 28),
-
-                // ABOUT SECTION
-                const Text(
-                  'Tentang',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 10),
-
-                Card(
-                  elevation: 0,
-                  child: ListTile(
-                    leading: const Icon(Icons.info_outline),
-                    title: const Text('Tentang SarebScanner'),
-                    subtitle: const Text(
-                      'Informasi mengenai aplikasi',
+                      ),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      showAboutDialog(
-                        context: context,
-                        applicationName: 'SarebScanner',
-                        applicationLegalese:
-                            'Aplikasi analisis dan klasifikasi mutu beras.',
-                      );
-                    },
-                  ),
-                ),
+                  );
+                },
+              );
+            }
 
-                const SizedBox(height: 28),
+            if (state is AuthLoading) {
+              return const Center(
+                child: CircularProgressIndicator(),
+              );
+            }
 
-                // LOGOUT
-                OutlinedButton.icon(
-                  onPressed: () {
-                    context.read<AuthBloc>().add(const AuthLogoutRequested());
-
-                    context.go('/login');
-                  },
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Keluar'),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.red,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    side: const BorderSide(color: Colors.red),
-                  ),
-                ),
-
-                const SizedBox(height: 20),
-
-                Center(
-                  child: Text(
-                    'SarebScanner',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            );
-          }
-
-          if (state is AuthLoading) {
             return const Center(
-              child: CircularProgressIndicator(),
+              child: Text('Data pengguna tidak tersedia'),
             );
-          }
-
-          return const Center(
-            child: Text('Data pengguna tidak tersedia'),
-          );
-        },
+          },
+        ),
       ),
 
       // BOTTOM NAVIGATION

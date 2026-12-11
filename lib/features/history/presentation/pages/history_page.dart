@@ -105,13 +105,13 @@ class _HistoryViewState extends State<_HistoryView> {
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                   sliver: SliverToBoxAdapter(
                       child: _Header(state: state, search: _search)),
                 ),
                 ..._content(context, state),
                 SliverPadding(
-                  padding: const EdgeInsets.all(18),
+                  padding: const EdgeInsets.all(16),
                   sliver: SliverToBoxAdapter(child: _Footer(state: state)),
                 ),
               ],
@@ -128,7 +128,7 @@ class _HistoryViewState extends State<_HistoryView> {
               children: [
                 // Tombol ekspor selalu terlihat, tidak ikut scroll daftar.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
                   child: Row(
                     children: [
                       Expanded(
@@ -248,7 +248,7 @@ class _HistoryViewState extends State<_HistoryView> {
 
     return [
       SliverPadding(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         sliver: SliverList.builder(
           itemCount: state.items.length,
           itemBuilder: (context, index) =>
@@ -256,6 +256,79 @@ class _HistoryViewState extends State<_HistoryView> {
         ),
       ),
     ];
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool expanded;
+  final bool showCheckmark;
+  final VoidCallback onTap;
+
+  const _FilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.expanded = false,
+    this.showCheckmark = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final background =
+        selected ? colors.primaryContainer : colors.surfaceContainerHighest;
+    final foreground =
+        selected ? colors.onPrimaryContainer : colors.onSurfaceVariant;
+
+    final content = Row(
+      mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (showCheckmark && selected) ...[
+          Icon(
+            Icons.check,
+            size: 16,
+            color: foreground,
+          ),
+          const SizedBox(width: 4),
+        ],
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                color: foreground,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    return SizedBox(
+      height: 40,
+      width: expanded ? double.infinity : null,
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: expanded ? 8 : 12,
+            ),
+            child: content,
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -280,35 +353,105 @@ class _Header extends StatelessWidget {
           total == null
               ? 'Catatan pengujian mutu beras'
               : 'Total $total catatan pengujian mutu beras',
-          style: TextStyle(color: colors.onSurfaceVariant),
-        ),
-        const SizedBox(height: 15),
-        TextField(
-          controller: search,
-          onChanged: (value) => bloc.add(HistoryQueryChanged(value)),
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search),
-            hintText: 'Cari kode sampel...',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 14,
+            color: colors.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 13),
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              label: const Text('Semua'),
-              selected: state.filter.grade == null,
-              onSelected: (_) => bloc.add(const HistoryGradeChanged(null)),
-            ),
-            for (final grade in Grade.values)
-              ChoiceChip(
-                label: Text(grade.label),
-                selected: state.filter.grade == grade,
-                onSelected: (_) => bloc.add(HistoryGradeChanged(grade)),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 48,
+          child: TextField(
+            controller: search,
+            onChanged: (value) => bloc.add(HistoryQueryChanged(value)),
+            style: const TextStyle(fontSize: 14),
+            decoration: const InputDecoration(
+              isDense: true,
+              prefixIcon: Icon(Icons.search, size: 20),
+              prefixIconConstraints: BoxConstraints(
+                minWidth: 44,
+                minHeight: 48,
               ),
-          ],
+              hintText: 'Cari kode sampel...',
+              hintStyle: TextStyle(fontSize: 14),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+            ),
+          ),
         ),
-        const SizedBox(height: 15),
+        const SizedBox(height: 12),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textScaler = MediaQuery.textScalerOf(context);
+            final fontScale = textScaler.scale(14) / 14;
+            final useHorizontalScroll =
+                constraints.maxWidth < 328 || fontScale > 1.15;
+
+            if (useHorizontalScroll) {
+              return SizedBox(
+                height: 40,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: Grade.values.length + 1,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return _FilterChip(
+                        label: 'Semua',
+                        selected: state.filter.grade == null,
+                        showCheckmark: true,
+                        onTap: () => bloc.add(const HistoryGradeChanged(null)),
+                      );
+                    }
+
+                    final grade = Grade.values[index - 1];
+                    return _FilterChip(
+                      label: grade.label,
+                      selected: state.filter.grade == grade,
+                      onTap: () => bloc.add(HistoryGradeChanged(grade)),
+                    );
+                  },
+                ),
+              );
+            }
+
+            return SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _FilterChip(
+                      label: 'Semua',
+                      selected: state.filter.grade == null,
+                      showCheckmark: true,
+                      expanded: true,
+                      onTap: () => bloc.add(const HistoryGradeChanged(null)),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  for (var i = 0; i < Grade.values.length; i++) ...[
+                    Expanded(
+                      child: _FilterChip(
+                        label: Grade.values[i].label,
+                        selected: state.filter.grade == Grade.values[i],
+                        expanded: true,
+                        onTap: () => bloc.add(
+                          HistoryGradeChanged(Grade.values[i]),
+                        ),
+                      ),
+                    ),
+                    if (i < Grade.values.length - 1) const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 16),
         Text(
           state.filter.isFiltering
               ? '$count HASIL'

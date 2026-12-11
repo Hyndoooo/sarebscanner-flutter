@@ -40,19 +40,18 @@ class _HomeView extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
+        titleSpacing: 16,
+        centerTitle: false,
         title: const Text(
           'SAREB SCANNER',
-          style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1),
-        ),
-        actions: [
-          IconButton(
-            onPressed: () => context.push('/profile'),
-            icon: const CircleAvatar(
-              radius: 15,
-              child: Icon(Icons.person, size: 17),
-            ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 1,
           ),
-        ],
+        ),
       ),
       bottomNavigationBar: const _BottomNav(current: 0),
       body: RefreshIndicator(

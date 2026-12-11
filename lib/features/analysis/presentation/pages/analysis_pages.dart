@@ -36,10 +36,14 @@ class _AnalysisProgressView extends StatefulWidget {
 }
 
 class _AnalysisProgressViewState extends State<_AnalysisProgressView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final String _sampleCode;
   late final AnimationController _glowController;
+  late final AnimationController _scannerController;
+  late final AnimationController _shimmerController;
   bool _submitted = false;
+  bool _scannerRunning = false;
+  bool _shimmerRunning = false;
 
   @override
   void initState() {
@@ -48,7 +52,15 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
     _glowController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
-    )..repeat(reverse: true);
+    );
+    _scannerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    );
+    _shimmerController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
   }
 
   String _generateSampleCode() {
@@ -64,6 +76,8 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
 
   @override
   void dispose() {
+    _scannerController.dispose();
+    _shimmerController.dispose();
     _glowController.dispose();
     super.dispose();
   }
@@ -82,6 +96,35 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
             SubmitParams(image: widget.image!, sampleCode: _sampleCode),
           ),
         );
+  }
+
+  void _syncRepeatedAnimations(bool active) {
+    if (active) {
+      if (!_scannerRunning) {
+        _scannerRunning = true;
+        _scannerController.repeat(reverse: true);
+      }
+      if (!_shimmerRunning) {
+        _shimmerRunning = true;
+        _shimmerController.repeat();
+        if (!_glowController.isAnimating) {
+          _glowController.repeat(reverse: true);
+        }
+      }
+    } else {
+      if (_scannerRunning) {
+        _scannerRunning = false;
+        _scannerController.stop();
+        _scannerController.reset();
+      }
+      if (_shimmerRunning) {
+        _shimmerRunning = false;
+        _shimmerController.stop();
+        _shimmerController.reset();
+        _glowController.stop();
+        _glowController.reset();
+      }
+    }
   }
 
   @override
@@ -123,9 +166,14 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
                   : 'Menunggu proses analisis');
           final isWorking = _submitted &&
               (state is AnalysisUploading || state is AnalysisInProgress);
+          final reduceMotion = MediaQuery.disableAnimationsOf(context);
+          _syncRepeatedAnimations(isWorking && !reduceMotion);
 
           return ListView(
-            padding: const EdgeInsets.all(22),
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.sizeOf(context).width < 360 ? 16 : 22,
+              vertical: 22,
+            ),
             children: [
               const Text(
                 'ANALISIS MUTU BERAS',
@@ -141,16 +189,23 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 15),
-              Container(
+              ScannerOverlay(
                 height: 210,
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
+                active: isWorking,
+                reduceMotion: reduceMotion,
+                controller: _scannerController,
+                child: Container(
+                  width: double.infinity,
+                  height: 210,
                   color: const Color(0xFFE8EAF0),
-                  borderRadius: BorderRadius.circular(16),
+                  child: widget.image == null
+                      ? const Icon(
+                          Icons.grain,
+                          size: 80,
+                          color: Colors.brown,
+                        )
+                      : Image.file(widget.image!, fit: BoxFit.cover),
                 ),
-                child: widget.image == null
-                    ? const Icon(Icons.grain, size: 80, color: Colors.brown)
-                    : Image.file(widget.image!, fit: BoxFit.cover),
               ),
               const SizedBox(height: 20),
               InputDecorator(
@@ -188,80 +243,157 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
                   ],
                 ),
                 const SizedBox(height: 12),
-                AnimatedBuilder(
-                  animation: _glowController,
-                  builder: (context, child) {
-                    final pulse = 0.35 + (_glowController.value * 0.65);
-                    return Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(12),
-                        boxShadow: isWorking
-                            ? [
-                                BoxShadow(
-                                  color:
-                                      AppTheme.blue.withValues(
-                                        alpha: 0.35 * pulse,
+                RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _glowController,
+                    builder: (context, child) {
+                      final pulse = reduceMotion
+                          ? 0
+                          : 0.35 + (_glowController.value * 0.65);
+                      return Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          boxShadow: isWorking
+                              ? [
+                                  BoxShadow(
+                                    color: AppTheme.blue.withValues(
+                                      alpha: reduceMotion ? 0.20 : 0.35 * pulse,
+                                    ),
+                                    blurRadius:
+                                        (reduceMotion ? 6 : 7 + (10 * pulse))
+                                            .toDouble(),
+                                    spreadRadius: (reduceMotion ? 1 : 1 + pulse)
+                                        .toDouble(),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: child,
+                      );
+                    },
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Stack(
+                        children: [
+                          SizedBox(
+                            height: 11,
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween<double>(
+                                begin: 0,
+                                end: state is AnalysisUploading
+                                    ? 0
+                                    : progress / 100,
+                              ),
+                              duration: const Duration(milliseconds: 400),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, value, _) {
+                                if (state is AnalysisUploading) {
+                                  return const LinearProgressIndicator(
+                                    minHeight: 11,
+                                    backgroundColor: Color(0x1F245BE8),
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      AppTheme.blue,
+                                    ),
+                                  );
+                                }
+                                return LinearProgressIndicator(
+                                  value: value,
+                                  minHeight: 11,
+                                  backgroundColor:
+                                      AppTheme.blue.withValues(alpha: 0.12),
+                                  valueColor:
+                                      const AlwaysStoppedAnimation<Color>(
+                                    AppTheme.blue,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          if (isWorking && !reduceMotion)
+                            Positioned.fill(
+                              child: AnimatedBuilder(
+                                animation: _shimmerController,
+                                builder: (context, _) {
+                                  final shift =
+                                      (_shimmerController.value * 2) - 0.5;
+                                  return Align(
+                                    alignment: Alignment(
+                                      shift.clamp(-1.0, 1.0).toDouble(),
+                                      0,
+                                    ),
+                                    child: Container(
+                                      width: 48,
+                                      height: 11,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            Colors.white.withValues(alpha: 0),
+                                            Colors.white
+                                                .withValues(alpha: 0.28),
+                                            Colors.white.withValues(alpha: 0),
+                                          ],
+                                        ),
                                       ),
-                                  blurRadius: 7 + (10 * pulse),
-                                  spreadRadius: 1 + pulse,
-                                ),
-                              ]
-                            : null,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                        ],
                       ),
-                      child: child,
-                    );
-                  },
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: LinearProgressIndicator(
-                      value: state is AnalysisUploading ||
-                              (isWorking && progress == 0)
-                          ? null
-                          : progress / 100,
-                      minHeight: 11,
-                      backgroundColor:
-                          Colors.blue.withValues(alpha: 0.12),
-                      valueColor:
-                          const AlwaysStoppedAnimation<Color>(AppTheme.blue),
                     ),
                   ),
                 ),
                 const SizedBox(height: 12),
-                Text(
-                  stage,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.15),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  ),
+                  child: Text(
+                    stage,
+                    key: ValueKey(stage),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ],
               const SizedBox(height: 24),
-              _Step(
+              StepTile(
                 title: 'Akuisisi & Normalisasi Citra',
                 subtitle: 'Persiapan dan normalisasi gambar sampel.',
                 status: _stepStatus(0, currentStep, isWorking),
               ),
-              _Step(
+              StepTile(
                 title: 'Pre-processing Warna',
                 subtitle: 'Penyesuaian warna dan peningkatan kualitas citra.',
                 status: _stepStatus(1, currentStep, isWorking),
               ),
-              _Step(
+              StepTile(
                 title: 'Segmentasi Kontur Tiap Bulir',
                 subtitle: 'Deteksi area dan bentuk bulir beras.',
                 status: _stepStatus(2, currentStep, isWorking),
               ),
-              _Step(
+              StepTile(
                 title: 'Ekstraksi Fitur Citra',
                 subtitle: 'Menghitung fitur tekstur dan geometri bulir beras.',
                 status: _stepStatus(3, currentStep, isWorking),
               ),
-              _Step(
+              StepTile(
                 title: 'Penerapan Fitur Terpilih (PSO)',
                 subtitle:
                     'Menerapkan fitur terbaik hasil optimasi PSO saat pelatihan.',
                 status: _stepStatus(4, currentStep, isWorking),
               ),
-              _Step(
+              StepTile(
                 title: 'Klasifikasi KNN',
                 subtitle:
                     'Menentukan kategori mutu menggunakan K-Nearest Neighbors.',
@@ -297,58 +429,355 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
     );
   }
 
-  _StepStatus _stepStatus(int index, int current, bool working) {
-    if (!_submitted) return _StepStatus.upcoming;
-    if (index < current) return _StepStatus.completed;
-    if (index == current && working) return _StepStatus.active;
-    return _StepStatus.upcoming;
+  StepStatus _stepStatus(int index, int current, bool working) {
+    if (!_submitted) return StepStatus.upcoming;
+    if (index < current) return StepStatus.completed;
+    if (index == current && working) return StepStatus.active;
+    return StepStatus.upcoming;
   }
 }
 
-enum _StepStatus { completed, active, upcoming }
+enum StepStatus { completed, active, upcoming }
 
-class _Step extends StatelessWidget {
+class ScannerOverlay extends StatelessWidget {
+  final double height;
+  final bool active;
+  final bool reduceMotion;
+  final Animation<double> controller;
+  final Widget child;
+
+  const ScannerOverlay({
+    super.key,
+    required this.height,
+    required this.active,
+    required this.reduceMotion,
+    required this.controller,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final showAnimation = active && !reduceMotion;
+
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: SizedBox(
+          height: height,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child,
+              IgnorePointer(
+                child: AnimatedOpacity(
+                  opacity: showAnimation ? 1 : 0,
+                  duration: const Duration(milliseconds: 300),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      const ColoredBox(
+                        color: Color(0x220D111B),
+                      ),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          return AnimatedBuilder(
+                            animation: controller,
+                            builder: (context, _) {
+                              const lineHeight = 2.5;
+                              const trailHeight = 52.0;
+                              final scanTop = controller.value *
+                                  (constraints.maxHeight - lineHeight);
+                              final trailTop = (scanTop - trailHeight)
+                                  .clamp(
+                                    0.0,
+                                    constraints.maxHeight - trailHeight,
+                                  )
+                                  .toDouble();
+
+                              return Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Positioned(
+                                    top: trailTop,
+                                    left: 0,
+                                    right: 0,
+                                    height: trailHeight,
+                                    child: const DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            Color(0x00245BE8),
+                                            Color(0x30245BE8),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  Positioned(
+                                    top: scanTop,
+                                    left: 0,
+                                    right: 0,
+                                    height: lineHeight,
+                                    child: Container(
+                                      decoration: const BoxDecoration(
+                                        gradient: LinearGradient(
+                                          colors: [
+                                            Color(0xFF4CC9F0),
+                                            AppTheme.blue,
+                                            Color(0xFF4CC9F0),
+                                          ],
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Color(0x994CC9F0),
+                                            blurRadius: 7,
+                                            spreadRadius: 1,
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          );
+                        },
+                      ),
+                      const _ScannerCorner(
+                        alignment: Alignment.topLeft,
+                      ),
+                      const _ScannerCorner(
+                        alignment: Alignment.topRight,
+                      ),
+                      const _ScannerCorner(
+                        alignment: Alignment.bottomLeft,
+                      ),
+                      const _ScannerCorner(
+                        alignment: Alignment.bottomRight,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ScannerCorner extends StatelessWidget {
+  final Alignment alignment;
+
+  const _ScannerCorner({required this.alignment});
+
+  @override
+  Widget build(BuildContext context) {
+    final isLeft = alignment.x < 0;
+    final isTop = alignment.y < 0;
+
+    return Align(
+      alignment: alignment,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: SizedBox(
+          width: 24,
+          height: 24,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(
+                top: isTop
+                    ? const BorderSide(
+                        color: Color(0xE64CC9F0),
+                        width: 2,
+                      )
+                    : BorderSide.none,
+                bottom: !isTop
+                    ? const BorderSide(
+                        color: Color(0xE64CC9F0),
+                        width: 2,
+                      )
+                    : BorderSide.none,
+                left: isLeft
+                    ? const BorderSide(
+                        color: Color(0xE64CC9F0),
+                        width: 2,
+                      )
+                    : BorderSide.none,
+                right: !isLeft
+                    ? const BorderSide(
+                        color: Color(0xE64CC9F0),
+                        width: 2,
+                      )
+                    : BorderSide.none,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class StepTile extends StatefulWidget {
   final String title;
   final String subtitle;
-  final _StepStatus status;
+  final StepStatus status;
 
-  const _Step({
+  const StepTile({
+    super.key,
     required this.title,
     required this.subtitle,
     required this.status,
   });
 
   @override
+  State<StepTile> createState() => _StepTileState();
+}
+
+class _StepTileState extends State<StepTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _doneController;
+  late final Animation<double> _doneScale;
+
+  @override
+  void initState() {
+    super.initState();
+    _doneController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _doneScale = CurvedAnimation(
+      parent: _doneController,
+      curve: Curves.easeOutBack,
+    );
+    if (widget.status == StepStatus.completed) {
+      _doneController.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(StepTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.status == StepStatus.completed &&
+        oldWidget.status != StepStatus.completed) {
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _doneController.value = 1;
+      } else {
+        _doneController.forward(from: 0);
+      }
+    } else if (widget.status != StepStatus.completed &&
+        oldWidget.status == StepStatus.completed) {
+      _doneController.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _doneController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Color color;
-    final IconData icon;
-    switch (status) {
-      case _StepStatus.completed:
-        color = Colors.green;
-        icon = Icons.check_circle;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final Color statusColor;
+    switch (widget.status) {
+      case StepStatus.completed:
+        statusColor = Colors.green;
         break;
-      case _StepStatus.active:
-        color = AppTheme.blue;
-        icon = Icons.autorenew;
+      case StepStatus.active:
+        statusColor = AppTheme.blue;
         break;
-      case _StepStatus.upcoming:
-        color = Colors.grey;
-        icon = Icons.radio_button_unchecked;
+      case StepStatus.upcoming:
+        statusColor = Colors.grey;
         break;
     }
 
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: color),
-      title: Text(
-        title,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: status == _StepStatus.active ? AppTheme.blue : null,
+      leading: SizedBox(
+        width: 24,
+        height: 24,
+        child: RepaintBoundary(
+          child: AnimatedSwitcher(
+            duration: reduceMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 280),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, animation) {
+              if (child.key == const ValueKey('done')) {
+                return ScaleTransition(
+                  scale: reduceMotion
+                      ? const AlwaysStoppedAnimation<double>(1)
+                      : _doneScale,
+                  child: child,
+                );
+              }
+              return FadeTransition(opacity: animation, child: child);
+            },
+            child: switch (widget.status) {
+              StepStatus.completed => Icon(
+                  Icons.check_circle,
+                  key: const ValueKey('done'),
+                  size: 24,
+                  color: statusColor,
+                ),
+              StepStatus.active => SizedBox(
+                  key: const ValueKey('running'),
+                  width: 24,
+                  height: 24,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: statusColor,
+                  ),
+                ),
+              StepStatus.upcoming => Container(
+                  key: const ValueKey('pending'),
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: statusColor, width: 1.5),
+                  ),
+                ),
+            },
+          ),
         ),
       ),
-      subtitle: Text(subtitle, style: const TextStyle(fontSize: 11)),
+      title: Text(
+        widget.title,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: widget.status == StepStatus.active
+              ? FontWeight.bold
+              : FontWeight.w600,
+          color: widget.status == StepStatus.active
+              ? statusColor
+              : widget.status == StepStatus.upcoming
+                  ? Theme.of(context)
+                      .colorScheme
+                      .onSurfaceVariant
+                      .withValues(alpha: 0.55)
+                  : null,
+        ),
+      ),
+      subtitle: Text(
+        widget.subtitle,
+        style: TextStyle(
+          fontSize: 11,
+          color: widget.status == StepStatus.upcoming
+              ? Theme.of(context)
+                  .colorScheme
+                  .onSurfaceVariant
+                  .withValues(alpha: 0.55)
+              : null,
+        ),
+      ),
     );
   }
 }

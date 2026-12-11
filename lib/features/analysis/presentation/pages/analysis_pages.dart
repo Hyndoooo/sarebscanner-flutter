@@ -199,7 +199,9 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
                             ? [
                                 BoxShadow(
                                   color:
-                                      AppTheme.blue.withOpacity(0.35 * pulse),
+                                      AppTheme.blue.withValues(
+                                        alpha: 0.35 * pulse,
+                                      ),
                                   blurRadius: 7 + (10 * pulse),
                                   spreadRadius: 1 + pulse,
                                 ),
@@ -217,7 +219,8 @@ class _AnalysisProgressViewState extends State<_AnalysisProgressView>
                           ? null
                           : progress / 100,
                       minHeight: 11,
-                      backgroundColor: Colors.blue.withOpacity(0.12),
+                      backgroundColor:
+                          Colors.blue.withValues(alpha: 0.12),
                       valueColor:
                           const AlwaysStoppedAnimation<Color>(AppTheme.blue),
                     ),

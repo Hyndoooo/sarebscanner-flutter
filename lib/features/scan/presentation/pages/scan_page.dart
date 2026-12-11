@@ -55,7 +55,7 @@ class _Instruction extends StatelessWidget {
   const _Instruction({required this.number, required this.text});
   @override
   Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 9), child: Row(children: [
-    CircleAvatar(radius: 13, backgroundColor: AppTheme.blue.withOpacity(.1), child: Text(number, style: const TextStyle(color: AppTheme.blue, fontSize: 10, fontWeight: FontWeight.bold))),
+    CircleAvatar(radius: 13, backgroundColor: AppTheme.blue.withValues(alpha: .1), child: Text(number, style: const TextStyle(color: AppTheme.blue, fontSize: 10, fontWeight: FontWeight.bold))),
     const SizedBox(width: 10), Expanded(child: Text(text, style: const TextStyle(fontSize: 12))),
   ]));
 }

@@ -93,15 +93,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         throw const UnauthorizedException();
       }
 
-      print('========== SAREBSCANNER DEBUG ==========');
-      print('Firebase Email: ${firebaseUser.email}');
-      print('Firebase UID: ${firebaseUser.uid}');
-      print('Firebase ID Token: $idToken');
-      print('API Base URL: ${ApiConstants.baseUrl}');
-      print('Mengirim request ke /api/v1/auth/me');
-
       final res = await dio.get(
-        '/api/v1/auth/me',
+        ApiConstants.me,
         options: Options(
           headers: {
             'Authorization': 'Bearer $idToken',
@@ -109,29 +102,12 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         ),
       );
 
-      print('API Status: ${res.statusCode}');
-      print('API Response: ${res.data}');
-      print('========================================');
-
       return AppUserModel.fromJson(
         res.data as Map<String, dynamic>,
       );
     } on DioException catch (e) {
-      print('========== DIO ERROR ==========');
-      print('Type: ${e.type}');
-      print('Message: ${e.message}');
-      print('URL: ${e.requestOptions.uri}');
-      print('Status: ${e.response?.statusCode}');
-      print('Response: ${e.response?.data}');
-      print('================================');
-
       throw mapDioError(e);
-    } catch (e, stackTrace) {
-      print('========== SYNC ERROR ==========');
-      print('Error: $e');
-      print('StackTrace: $stackTrace');
-      print('================================');
-
+    } catch (e) {
       rethrow;
     }
   }

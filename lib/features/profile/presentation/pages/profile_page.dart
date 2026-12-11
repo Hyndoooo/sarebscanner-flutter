@@ -134,60 +134,52 @@ class ProfilePage extends StatelessWidget {
                     builder: (context, themeMode) {
                       final isDark = themeMode == ThemeMode.dark;
 
-                      return Column(
-                        children: [
-                          ListTile(
-                            leading: Icon(
-                              Icons.light_mode_outlined,
-                              color: !isDark
-                                  ? Theme.of(context).colorScheme.primary
-                                  : null,
-                            ),
-                            title: const Text('Mode Cerah'),
-                            trailing: Radio<ThemeMode>(
-                              value: ThemeMode.light,
-                              groupValue: themeMode,
-                              onChanged: (value) {
-                                if (value != null) {
-                                  context
-                                      .read<ThemeCubit>()
-                                      .setThemeMode(value);
-                                }
+                      return RadioGroup<ThemeMode>(
+                        groupValue: themeMode,
+                        onChanged: (value) {
+                          if (value != null) {
+                            context.read<ThemeCubit>().setThemeMode(value);
+                          }
+                        },
+                        child: Column(
+                          children: [
+                            ListTile(
+                              leading: Icon(
+                                Icons.light_mode_outlined,
+                                color: !isDark
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
+                              title: const Text('Mode Cerah'),
+                              trailing: const Radio<ThemeMode>(
+                                value: ThemeMode.light,
+                              ),
+                              onTap: () {
+                                context
+                                    .read<ThemeCubit>()
+                                    .setThemeMode(ThemeMode.light);
                               },
                             ),
-                            onTap: () {
-                              context
-                                  .read<ThemeCubit>()
-                                  .setThemeMode(ThemeMode.light);
-                            },
-                          ),
-                          const Divider(height: 1),
-                          ListTile(
-                            leading: Icon(
-                              Icons.dark_mode_outlined,
-                              color: isDark
-                                  ? Theme.of(context).colorScheme.primary
-                                  : null,
-                            ),
-                            title: const Text('Mode Gelap'),
-                            trailing: Radio<ThemeMode>(
-                              value: ThemeMode.dark,
-                              groupValue: themeMode,
-                              onChanged: (value) {
-                                if (value != null) {
-                                  context
-                                      .read<ThemeCubit>()
-                                      .setThemeMode(value);
-                                }
+                            const Divider(height: 1),
+                            ListTile(
+                              leading: Icon(
+                                Icons.dark_mode_outlined,
+                                color: isDark
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
+                              title: const Text('Mode Gelap'),
+                              trailing: const Radio<ThemeMode>(
+                                value: ThemeMode.dark,
+                              ),
+                              onTap: () {
+                                context
+                                    .read<ThemeCubit>()
+                                    .setThemeMode(ThemeMode.dark);
                               },
                             ),
-                            onTap: () {
-                              context
-                                  .read<ThemeCubit>()
-                                  .setThemeMode(ThemeMode.dark);
-                            },
-                          ),
-                        ],
+                          ],
+                        ),
                       );
                     },
                   ),

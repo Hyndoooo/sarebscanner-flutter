@@ -20,6 +20,7 @@ class _SplashPageState extends State<SplashPage> {
     await Future<void>.delayed(const Duration(seconds: 2));
     if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     context.go(
         prefs.getBool('onboarding_seen') == true ? '/login' : '/onboarding');
   }
@@ -33,7 +34,8 @@ class _SplashPageState extends State<SplashPage> {
               width: 76,
               height: 76,
               decoration: BoxDecoration(
-                  color: AppTheme.blue.withOpacity(.1), shape: BoxShape.circle),
+                  color: AppTheme.blue.withValues(alpha: .1),
+                  shape: BoxShape.circle),
               child: const Icon(Icons.grain, color: AppTheme.blue, size: 38)),
           const SizedBox(height: 18),
           const Text('Rice Quality',
@@ -105,7 +107,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
                       width: 230,
                       height: 230,
                       decoration: BoxDecoration(
-                          color: AppTheme.blue.withOpacity(.08),
+                          color: AppTheme.blue.withValues(alpha: .08),
                           borderRadius: BorderRadius.circular(28)),
                       child: Icon(item.$3, size: 100, color: AppTheme.blue)),
                   const SizedBox(height: 35),

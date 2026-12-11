@@ -79,7 +79,7 @@ class HistoryRemoteDataSourceImpl implements HistoryRemoteDataSource {
 
   @override
   Future<ExportedFile> exportMonth(
-    DateTime _month, {
+    DateTime month, {
     required bool asPdf,
   }) async {
     const period = 'semua';

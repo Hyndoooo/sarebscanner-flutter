@@ -101,7 +101,7 @@ class _HomeView extends StatelessWidget {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: AppTheme.blue.withOpacity(.09),
+                      color: AppTheme.blue.withValues(alpha: .09),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
@@ -297,7 +297,7 @@ class _Benchmark extends StatelessWidget {
               value: value,
               minHeight: 5,
               color: color,
-              backgroundColor: color.withOpacity(.12),
+              backgroundColor: color.withValues(alpha: .12),
             ),
           ],
         ),

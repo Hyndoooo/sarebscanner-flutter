@@ -53,8 +53,9 @@ class _ProgressViewState extends State<_ProgressView>
   Widget build(BuildContext context) {
     return BlocConsumer<AnalysisBloc, AnalysisState>(
       listener: (context, state) {
-        if (state is AnalysisSuccess)
+        if (state is AnalysisSuccess) {
           context.go('/analysis/${widget.analysisId}');
+        }
         if (state is AnalysisCancelledState) context.go('/home');
       },
       builder: (context, state) {
@@ -85,7 +86,9 @@ class _ProgressViewState extends State<_ProgressView>
                           shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.blue.withOpacity(0.35 * pulse),
+                              color: AppTheme.blue.withValues(
+                                alpha: 0.35 * pulse,
+                              ),
                               blurRadius: 12 + 18 * pulse,
                               spreadRadius: 2 + 4 * pulse,
                             ),

@@ -8,6 +8,11 @@ class UnauthorizedException implements Exception {
   const UnauthorizedException();
 }
 
+class AuthException implements Exception {
+  final String message;
+  const AuthException(this.message);
+}
+
 class CacheException implements Exception {
   final String message;
   const CacheException([this.message = 'Cache error']);

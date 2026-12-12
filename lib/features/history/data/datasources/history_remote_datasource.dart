@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:csv/csv.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -84,27 +85,27 @@ class HistoryRemoteDataSourceImpl implements HistoryRemoteDataSource {
   }) async {
     const period = 'semua';
     final extension = asPdf ? 'pdf' : 'csv';
-    final name = 'riwayat-sarebscanner-$period.$extension';
+    final exportDate = month.toLocal();
+    final exportDateTag =
+        '${exportDate.year}-${exportDate.month.toString().padLeft(2, '0')}-${exportDate.day.toString().padLeft(2, '0')}';
+    final name = 'riwayat-sarebscanner-$period-$exportDateTag.$extension';
 
     try {
-      final response = await dio.get<List<int>>(
-        ApiConstants.exportAnalyses,
-        queryParameters: {
-          'tz_offset': DateTime.now().timeZoneOffset.inMinutes,
-        },
-        options: Options(
-          responseType: ResponseType.bytes,
-        ),
-      );
-
-      final bytes = response.data;
-
-      if (bytes == null || bytes.isEmpty) {
-        throw const ServerException('Berkas rekap kosong');
+      final analyses = await _fetchAllHistory();
+      if (analyses.isEmpty) {
+        throw const ServerException(
+            'Belum ada riwayat analisis untuk diekspor');
       }
 
-      final outputBytes =
-          asPdf ? await _createPdf(bytes, 'Semua Riwayat') : bytes;
+      final orderedAnalyses = [...analyses]
+        ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+      final periodLabel = _historyPeriodLabel(
+        orderedAnalyses,
+        exportDate,
+      );
+      final outputBytes = asPdf
+          ? await _createPdf(orderedAnalyses, periodLabel)
+          : await _createCsv(orderedAnalyses);
 
       final dir = await getTemporaryDirectory();
       final file = File('${dir.path}/$name');
@@ -123,83 +124,249 @@ class HistoryRemoteDataSourceImpl implements HistoryRemoteDataSource {
       debugPrint('==================================');
 
       throw _mapExportError(e);
+    } on ServerException {
+      rethrow;
+    } on FormatException catch (e) {
+      throw ServerException('Format berkas rekap tidak valid: $e');
+    } on FileSystemException catch (e) {
+      throw ServerException('Berkas rekap tidak dapat disimpan: ${e.message}');
+    } catch (e) {
+      debugPrint('Unexpected export error: $e');
+      throw ServerException('Gagal memproses berkas rekap: $e');
     }
   }
 
-  Future<List<int>> _createPdf(
-    List<int> csvBytes,
-    String period,
-  ) async {
-    final csvText =
-        utf8.decode(csvBytes, allowMalformed: true).replaceFirst('\uFEFF', '');
+  Future<List<AnalysisModel>> _fetchAllHistory() async {
+    const pageSize = 100;
+    var skip = 0;
+    final analyses = <AnalysisModel>[];
+    final knownIds = <String>{};
 
-    final rows = const CsvToListConverter(
-      shouldParseNumbers: false,
-      eol: '\n',
-    ).convert(csvText);
-
-    if (rows.isEmpty) {
-      throw const ServerException(
-        'Tidak ada data untuk dibuat menjadi PDF',
+    while (true) {
+      final response = await dio.get(
+        ApiConstants.analyses,
+        queryParameters: {
+          'status': 'done',
+          'skip': skip,
+          'limit': pageSize,
+        },
       );
+
+      final data = response.data;
+      if (data is! List) {
+        throw const ServerException('Format data riwayat tidak valid');
+      }
+
+      final page = data
+          .whereType<Map>()
+          .map(
+              (item) => AnalysisModel.fromJson(Map<String, dynamic>.from(item)))
+          .where((item) => knownIds.add(item.id))
+          .toList();
+
+      analyses.addAll(page);
+      if (data.length < pageSize) break;
+      skip += data.length;
     }
 
-    final headers = rows.first.map((e) => e.toString()).toList();
-    final dataRows = rows.skip(1).where((r) => r.isNotEmpty).toList();
+    return analyses;
+  }
 
-    final document = pw.Document();
-
-    document.addPage(
-      pw.MultiPage(
-        pageFormat: PdfPageFormat.a4.landscape,
-        margin: const pw.EdgeInsets.all(28),
-        build: (context) => [
-          pw.Text(
-            'Rekap Riwayat Analisis SarebScanner',
-            style: pw.TextStyle(
-              fontSize: 18,
-              fontWeight: pw.FontWeight.bold,
-            ),
-          ),
-          pw.SizedBox(height: 5),
-          pw.Text('Periode: $period'),
-          pw.SizedBox(height: 16),
-          pw.TableHelper.fromTextArray(
-            headers: headers,
-            data: dataRows
-                .map(
-                  (row) => List<String>.generate(
-                    headers.length,
-                    (i) => i < row.length ? row[i].toString() : '',
-                  ),
-                )
-                .toList(),
-            headerStyle: pw.TextStyle(
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-              fontSize: 8,
-            ),
-            headerDecoration: const pw.BoxDecoration(
-              color: PdfColors.blueGrey800,
-            ),
-            cellStyle: const pw.TextStyle(fontSize: 7),
-            cellAlignment: pw.Alignment.centerLeft,
-            cellPadding: const pw.EdgeInsets.all(5),
-            border: pw.TableBorder.all(
-              color: PdfColors.grey400,
-              width: 0.4,
-            ),
-          ),
-          pw.SizedBox(height: 10),
-          pw.Text(
-            'Jumlah analisis: ${dataRows.length}',
-            style: const pw.TextStyle(fontSize: 9),
-          ),
+  Future<List<int>> _createCsv(List<AnalysisModel> analyses) async {
+    final rows = <List<dynamic>>[
+      [
+        'Kode Sampel',
+        'Varietas',
+        'Mutu',
+        'Utuh (%)',
+        'Patah (%)',
+        'Rusak (%)',
+        'Keyakinan (%)',
+        'Tanggal',
+      ],
+      for (final analysis in analyses)
+        [
+          analysis.sampleCode,
+          analysis.variety ?? '',
+          analysis.grade?.label ?? '',
+          analysis.wholePct?.toStringAsFixed(1) ?? '',
+          analysis.brokenPct?.toStringAsFixed(1) ?? '',
+          analysis.defectPct?.toStringAsFixed(1) ?? '',
+          analysis.confidence?.toStringAsFixed(1) ?? '',
+          _formatDate(analysis.createdAt),
         ],
-      ),
-    );
+    ];
 
-    return document.save();
+    final csv = const ListToCsvConverter().convert(rows);
+    return utf8.encode('\uFEFF$csv');
+  }
+
+  Future<List<int>> _createPdf(
+    List<AnalysisModel> analyses,
+    String period,
+  ) async {
+    try {
+      final headers = <String>[
+        'Kode Sampel',
+        'Varietas',
+        'Mutu',
+        'Utuh',
+        'Patah',
+        'Rusak',
+        'Akurasi',
+        'Tanggal',
+      ];
+      final dataRows = analyses
+          .map((analysis) => <String>[
+                analysis.sampleCode,
+                analysis.variety ?? '-',
+                analysis.grade?.label ?? '-',
+                analysis.wholePct?.toStringAsFixed(1) ?? '-',
+                analysis.brokenPct?.toStringAsFixed(1) ?? '-',
+                analysis.defectPct?.toStringAsFixed(1) ?? '-',
+                analysis.confidence?.toStringAsFixed(1) ?? '-',
+                _formatDate(analysis.createdAt),
+              ])
+          .toList();
+
+      final fontData = await rootBundle.load('assets/fonts/NotoSans.ttf');
+      final unicodeFont = pw.Font.ttf(fontData);
+      final theme = pw.ThemeData.withFont(
+        base: unicodeFont,
+        bold: unicodeFont,
+      );
+      final document = pw.Document();
+
+      final normalisedRows = dataRows
+          .map(
+            (row) => List<String>.generate(
+              headers.length,
+              (i) {
+                if (i >= row.length) return '';
+                final value = row[i].toString().replaceAll('\r', ' ').trim();
+                return value.length > 120
+                    ? '${value.substring(0, 117)}...'
+                    : value;
+              },
+            ),
+          )
+          .toList();
+
+      if (normalisedRows.isEmpty) {
+        throw const ServerException(
+          'Tidak ada data untuk dibuat menjadi PDF',
+        );
+      }
+
+      const rowsPerPage = 20;
+      for (var start = 0; start < normalisedRows.length; start += rowsPerPage) {
+        final end = start + rowsPerPage < normalisedRows.length
+            ? start + rowsPerPage
+            : normalisedRows.length;
+
+        document.addPage(
+          pw.Page(
+            pageFormat: PdfPageFormat.a4.landscape,
+            margin: const pw.EdgeInsets.all(28),
+            theme: theme,
+            build: (context) => pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'Rekap Riwayat Analisis SarebScanner',
+                  style: pw.TextStyle(
+                    fontSize: 18,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
+                pw.SizedBox(height: 5),
+                pw.Text('Periode: $period'),
+                pw.Text(
+                  'Halaman ${start ~/ rowsPerPage + 1}',
+                  style: const pw.TextStyle(fontSize: 8),
+                ),
+                pw.SizedBox(height: 10),
+                pw.TableHelper.fromTextArray(
+                  headers: headers,
+                  data: normalisedRows.sublist(start, end),
+                  headerStyle: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                    fontSize: 8,
+                  ),
+                  headerDecoration: const pw.BoxDecoration(
+                    color: PdfColors.blueGrey800,
+                  ),
+                  cellStyle: const pw.TextStyle(fontSize: 7),
+                  cellAlignment: pw.Alignment.centerLeft,
+                  cellPadding: const pw.EdgeInsets.all(5),
+                  border: pw.TableBorder.all(
+                    color: PdfColors.grey400,
+                    width: 0.4,
+                  ),
+                ),
+                pw.SizedBox(height: 10),
+                pw.Text(
+                  'Jumlah analisis: ${dataRows.length}',
+                  style: const pw.TextStyle(fontSize: 9),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return await document.save();
+    } on ServerException {
+      rethrow;
+    } catch (e) {
+      debugPrint('PDF creation error: $e');
+      throw ServerException('Gagal membuat berkas PDF: $e');
+    }
+  }
+
+  String _historyPeriodLabel(
+    List<AnalysisModel> analyses,
+    DateTime exportDate,
+  ) {
+    final oldest = analyses.first.createdAt.toLocal();
+    final newest = analyses.last.createdAt.toLocal();
+    final oldestDate = _formatDateLong(oldest);
+    final newestDate = _formatDateLong(newest);
+
+    if (oldestDate == newestDate) {
+      return 'Semua Riwayat - $oldestDate '
+          '(dieksport ${_formatDateLong(exportDate)})';
+    }
+
+    return 'Semua Riwayat - $oldestDate s.d. $newestDate '
+        '(dieksport ${_formatDateLong(exportDate)})';
+  }
+
+  String _formatDate(DateTime date) {
+    final local = date.toLocal();
+    String twoDigits(int value) => value.toString().padLeft(2, '0');
+    return '${twoDigits(local.day)}-${twoDigits(local.month)}-${local.year} '
+        '${twoDigits(local.hour)}:${twoDigits(local.minute)}';
+  }
+
+  String _formatDateLong(DateTime date) {
+    const months = <String>[
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    final local = date.toLocal();
+    return '${local.day} ${months[local.month - 1]} ${local.year}';
   }
 
   String _decodeResponse(dynamic data) {

@@ -43,6 +43,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/SarebScannerBlue.png
+    - assets/fonts/NotoSans.ttf
 
 flutter_icons:
   android: true

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../../../core/constants/api_constants.dart';
@@ -25,7 +26,10 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required this.auth,
     required this.dio,
   }) {
-    _googleInitialization = google.initialize();
+    _googleInitialization = google.initialize(
+      serverClientId:
+          '1074244641034-drqq0bsuqhh0ecehl1a8ri99276kv431.apps.googleusercontent.com',
+    );
   }
 
   @override
@@ -45,7 +49,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final idToken = googleAuth.idToken;
 
       if (idToken == null) {
-        throw const UnauthorizedException();
+        throw const AuthException(
+          'Google tidak mengembalikan ID token. Periksa konfigurasi OAuth Android.',
+        );
       }
 
       final credential = GoogleAuthProvider.credential(
@@ -55,11 +61,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       await auth.signInWithCredential(credential);
 
       return await _syncMe();
+    } on FirebaseAuthException catch (e) {
+      debugPrint('FirebaseAuthException: ${e.code} - ${e.message}');
+      throw AuthException('Firebase Auth gagal (${e.code}).');
     } on GoogleSignInException catch (e) {
+      debugPrint('GoogleSignInException: ${e.code}');
       if (e.code == GoogleSignInExceptionCode.canceled) {
         throw const UnauthorizedException();
       }
-      rethrow;
+      throw AuthException('Google Sign-In gagal (${e.code}).');
+    } on UnsupportedError catch (e) {
+      throw AuthException(e.message?.toString() ??
+          'Google Sign-In tidak didukung di platform ini.');
     }
   }
 

@@ -11,10 +11,12 @@ class AuthRepositoryImpl implements AuthRepository {
   AuthRepositoryImpl(this.remote);
 
   @override
-  Future<Either<Failure, AppUser>> signInWithGoogle() => _guard(() => remote.signInWithGoogle());
+  Future<Either<Failure, AppUser>> signInWithGoogle() =>
+      _guard(() => remote.signInWithGoogle());
 
   @override
-  Future<Either<Failure, AppUser?>> getCurrentUser() => _guard(() => remote.currentUser());
+  Future<Either<Failure, AppUser?>> getCurrentUser() =>
+      _guard(() => remote.currentUser());
 
   @override
   Future<Either<Failure, Unit>> signOut() => _guard(() async {
@@ -25,6 +27,8 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<Either<Failure, T>> _guard<T>(Future<T> Function() run) async {
     try {
       return Right(await run());
+    } on AuthException catch (e) {
+      return Left(AuthFailure(e.message));
     } on UnauthorizedException {
       return const Left(AuthFailure('Login dibatalkan atau tidak valid'));
     } on NetworkException {

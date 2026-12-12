@@ -1,4 +1,5 @@
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../core/error/exceptions.dart';
 import '../../../../core/error/failures.dart';
@@ -44,7 +45,8 @@ class HistoryRepositoryImpl implements HistoryRepository {
       return const Left(NetworkFailure());
     } on ServerException catch (e) {
       return Left(ServerFailure(e.message));
-    } catch (_) {
+    } catch (e) {
+      debugPrint('History repository export error: $e');
       return Left(ServerFailure(fallback));
     }
   }

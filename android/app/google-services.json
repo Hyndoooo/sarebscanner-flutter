@@ -14,6 +14,30 @@
       },
       "oauth_client": [
         {
+          "client_id": "1074244641034-khmme8l4tt8vo3s3qlbragij7fhs0qla.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sarebscanner",
+            "certificate_hash": "fb48c19d23e4a5a4a7f104829c1137aa943a37b2"
+          }
+        },
+        {
+          "client_id": "1074244641034-rbep1f3n7fuggcbies8uoajrs8c6eb6f.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sarebscanner",
+            "certificate_hash": "4725c6a422c521c37f2b633131f0bb15b707592e"
+          }
+        },
+        {
+          "client_id": "1074244641034-u3ico0rrhr3bhdkp40mitoreqqpsefsv.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.example.sarebscanner",
+            "certificate_hash": "7690dc6c677963f2d7691f638c47fb0cd4dca9fa"
+          }
+        },
+        {
           "client_id": "1074244641034-drqq0bsuqhh0ecehl1a8ri99276kv431.apps.googleusercontent.com",
           "client_type": 3
         }
